@@ -27,6 +27,7 @@ import Navbar from "./components/Navbar"
 import Header from "./components/Header"
 
 import Planning from "./pages/Planning"
+import Conveyor from './pages/Conveyor'
 
 const teams = [
   { id: 'a', name: 'Équipe A', lead: 'M. Laurent', people: 6, color: '#146ef5' },
@@ -101,6 +102,8 @@ export default function App() {
   }
   const renderPage = () => {
     switch (active) {
+      case 'equipment':
+        return <Conveyor />
       case 'planning':
         return <Planning />
 

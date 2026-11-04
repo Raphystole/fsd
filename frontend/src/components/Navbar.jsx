@@ -12,7 +12,7 @@ import '../App.css'
 const navItems = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { id: 'planning', label: 'Planning équipes', icon: CalendarDays },
-  { id: 'equipment', label: 'Équipements', icon: Factory, soon: true },
+  { id: 'equipment', label: 'Équipements', icon: Factory },
   { id: 'workorders', label: 'Interventions', icon: Wrench, soon: true },
 ]
 
