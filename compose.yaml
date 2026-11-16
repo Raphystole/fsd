@@ -1,7 +1,39 @@
 services:
   website:
     build:
-      context: .
+      context: ./frontend
     ports:
       - "9191:80"
     restart: unless-stopped
+    depends_on:
+      - api
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: fsd_maintenance
+      DB_USER: fsd
+      DB_PASSWORD: ${DB_PASSWORD:-fsd}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fsd_maintenance
+      POSTGRES_USER: fsd
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-fsd}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fsd -d fsd_maintenance"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  data:

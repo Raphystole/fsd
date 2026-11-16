@@ -1,5 +1,6 @@
 """Tests HTTP de l'API avec une base SQLite temporaire (aucun Docker requis)."""
 import os
+import atexit
 import tempfile
 from pathlib import Path
 
@@ -9,6 +10,10 @@ os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{Path(_tmp.name) / 'test.sqlit
 
 from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
+from app.database import engine  # noqa: E402
+
+# Release pooled SQLite handles before TemporaryDirectory cleanup on Windows.
+atexit.register(engine.dispose)
 
 
 def test_crud_et_historique():

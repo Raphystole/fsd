@@ -8,12 +8,15 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
 from .models import DemandeAchat, HistoriqueStatut
 from .schemas import DemandeCreate, DemandeRead, HistoriqueRead, StatutChange
+from .stocks import router as stocks_router, migrate_oil_capacity
+from .equipment import router as equipment_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialisation adaptée à un prototype local ; utiliser Alembic pour les futures migrations.
     Base.metadata.create_all(bind=engine)
+    migrate_oil_capacity(engine)
     yield
 
 
@@ -23,6 +26,8 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.include_router(stocks_router)
+app.include_router(equipment_router)
 
 
 @app.get("/api/health")

@@ -28,6 +28,7 @@ import Header from "./components/Header"
 
 import Planning from "./pages/Planning"
 import Conveyor from './pages/Conveyor'
+import Stocks from './pages/Stocks'
 
 const teams = [
   { id: 'a', name: 'Équipe A', lead: 'M. Laurent', people: 6, color: '#146ef5' },
@@ -104,6 +105,8 @@ export default function App() {
     switch (active) {
       case 'equipment':
         return <Conveyor />
+      case 'stocks':
+        return <Stocks />
       case 'planning':
         return <Planning />
 

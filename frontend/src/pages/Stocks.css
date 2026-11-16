@@ -1,0 +1,187 @@
+.stocks-page { padding: 0 0 60px; }
+.stocks-heading { margin: 0 0 32px; }
+.stocks-content { min-width: 0; }
+.stocks-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding-inline: var(--page-gutter, 38px); }
+.stocks-heading .eyebrow { padding: 28px var(--page-gutter, 38px) 0; }
+.stocks-heading .hero-copy { padding: 24px 0 0; }
+.stocks-heading h1 { margin: 0; font-size: clamp(2rem, 3.8vw, 4rem); line-height: .98; font-weight: 500; letter-spacing: -.065em; }
+.stock-section-title p { color: var(--muted); font-size: .85rem; line-height: 1.6; }
+.stock-areas { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin: 0; }
+.stock-areas button { display: flex; align-items: center; gap: 7px; text-align: left; border: 1px solid var(--line); background: transparent; padding: 8px 10px; color: var(--muted); cursor: pointer; font: 500 .7rem Inter, Arial, sans-serif; white-space: nowrap; }
+.stock-areas button[aria-current] { border-color: var(--ink); background: #eceee8; color: var(--ink); }
+.stocks-actions { display: flex; align-items: center; justify-content: flex-start; gap: 12px; margin: 0 var(--page-gutter, 38px) 16px; }
+.stocks-actions .stock-add-button { flex: 0 0 auto; height: 44px; min-height: 44px; padding-inline: 12px; font-size: .75rem; }
+.stock-count { margin-right: auto; color: var(--muted); font-size: .75rem; white-space: nowrap; }
+.stock-search { flex: 0 1 400px; min-width: 0; }
+.stock-section-title { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.stock-section-title h2 { margin: 10px 0; font-size: 1.6rem; font-weight: 500; letter-spacing: -.04em; }
+.stocks-page .primary-cta { width: auto; gap: 12px; }
+.stocks-page button:disabled { cursor: wait; opacity: .5; }
+.stock-metrics { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); margin: 24px 0; }
+.stock-metrics > div { padding: 24px; display: grid; gap: 16px; border-right: 1px solid var(--line); }
+.stock-metrics > div:last-child { border-right: 0; }
+.stock-metrics span { color: var(--muted); font-size: .75rem; }
+.stock-metrics strong { font-size: 2rem; font-weight: 500; }
+.stock-metrics small { font-size: .9rem; }
+.stock-alert-metric strong { color: #a34724; }
+.stocks-page label { display: grid; gap: 8px; font-size: .75rem; }
+.stocks-page .stock-checkbox { display: flex; align-items: center; gap: 9px; }
+.stock-checkbox input { accent-color: var(--ink); }
+.stock-table-wrap { overflow-x: auto; border: 1px solid var(--line); }
+.stock-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .78rem; }
+.stock-table th { background: #eceee8; padding: 16px; font: 500 .65rem 'DM Mono', monospace; text-transform: uppercase; white-space: nowrap; }
+.stock-table td { padding: 6px 16px; border-top: 1px solid var(--line); line-height: 1.5; }
+.stock-table td small { display: block; color: var(--muted); margin-top: 4px; }
+.stock-quantity { white-space: nowrap; font-weight: 600; }
+.oil-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.oil-card { border: 1px solid var(--line); padding: 24px; min-width: 0; background: #f9faf6; }
+.oil-card header { display: flex; gap: 12px; justify-content: space-between; align-items: start; flex-wrap: wrap; }
+.oil-card h3 { margin: 0; font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.oil-card header p { margin: 8px 0 0; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+.oil-vessel-stage { height: 240px; display: flex; justify-content: center; align-items: end; padding-bottom: 12px; }
+.oil-vessel { display: block; }
+.oil-vessel path { vector-effect: non-scaling-stroke; }
+.oil-level { display: grid; text-align: center; gap: 6px; margin-bottom: 24px; }
+.oil-level strong { font-size: 2rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.oil-level small { font-size: 1rem; }
+.oil-level span { color: var(--muted); font-size: .8rem; }
+.oil-card dl { display: grid; gap: 12px; font-size: .75rem; }
+.oil-card dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.oil-card dt { color: var(--muted); }
+.oil-card dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.oil-threshold-key { display: inline-block; width: 14px; border-top: 2px dashed #a3422c; vertical-align: middle; margin-right: 6px; }
+.oil-card .stock-row-actions { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; justify-content: space-between; }
+.oil-capacity-missing { text-align: center; align-self: center; color: var(--muted); font-size: .8rem; }
+.stock-row-actions { display: flex; gap: 12px; flex-wrap: wrap; min-width: 150px; }
+.stock-row-actions .text-button { font-size: .72rem; }
+.stock-badge { display: inline-block; padding: 5px 8px; font-size: .68rem; white-space: nowrap; }
+.stock-badge.ok { color: #246c55; background: #e4eee6; }
+.stock-badge.alert { color: #9b4129; background: #f8e3da; }
+.stock-empty { padding: 48px 24px; border: 1px dashed var(--line); text-align: center; }
+.stock-empty p { color: var(--muted); line-height: 1.6; }
+.stock-empty button { margin: 20px auto 0; }
+.stock-editor { margin: 24px 0; padding: 24px; border: 1px solid var(--ink); background: #eeefe9; }
+.stock-editor fieldset { border: 0; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; min-width: 0; }
+.stock-form-help, .stock-form-actions { grid-column: 1 / -1; }
+.stock-form-help { font-size: .8rem; line-height: 1.6; margin: 0; }
+.stock-form-actions { display: flex; align-items: center; gap: 24px; }
+.stock-error { margin-inline: var(--page-gutter, 38px); background: #f8e3da; color: #9b4129; padding: 16px; display: flex; flex-wrap: wrap; gap: 16px; font-size: .85rem; }
+.stock-message { color: #246c55; font-size: .85rem; }
+.stock-message:not(:empty) { margin-inline: var(--page-gutter, 38px); }
+.stock-message:empty { display: none; }
+.stock-history { margin: 48px var(--page-gutter, 38px) 0; }
+.stock-history .stock-section-title { margin-bottom: 20px; }
+.stock-history > p, .stock-no-results { padding: 20px; color: var(--muted); font-size: .85rem; }
+.stock-history-error { color: #9b4129 !important; }
+.stock-history > button { margin-top: 16px; }
+.stock-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.stock-area-placeholder { margin: 24px var(--page-gutter, 38px) 0; padding: 24px; border: 1px solid var(--line); background: #eeefe9; }
+.stock-area-placeholder h2 { margin: 10px 0; font-size: 1.4rem; font-weight: 500; }
+.stock-area-placeholder p { max-width: 640px; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.stocks-page button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.oil-shelf-scroll { overflow-x: auto; padding: 6px 0 16px; }
+.oil-shelf { display: flex; width: max-content; min-width: 100%; position: relative; gap: 4px; background: transparent; }
+.oil-shelf-item { flex: 0 0 auto; display: grid; grid-template-rows: 205px 68px; justify-items: center; align-content: end; padding: 0 2px; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.oil-shelf-item .oil-vessel-stage { height: 205px; width: 100%; padding: 0; }
+.oil-shelf-item .oil-vessel { margin-bottom: 0; }
+.oil-shelf-item.selected .oil-vessel { filter: none; }
+.oil-shelf-level { padding-top: 10px; display: grid; gap: 5px; text-align: center; align-content: start; }
+.oil-shelf-level > strong { font-size: 1.3rem; font-weight: 500; }
+.oil-shelf-level small { font-size: .8rem; }
+.oil-shelf-level > span { font-size: .73rem; color: var(--muted); }
+.oil-capacity-missing > span { display: block; margin-top: 8px; }
+.oil-selected-detail { border: 1px solid var(--line); padding: 24px; margin: 24px 0; background: #eeefe9; }
+.oil-selected-detail dl { display: flex; gap: 24px 48px; flex-wrap: wrap; margin: 20px 0 24px; font-size: .8rem; }
+.oil-selected-detail dt { color: var(--muted); margin-bottom: 8px; }
+.oil-selected-detail dd { margin: 0; overflow-wrap: anywhere; }
+.oil-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 24px; margin: 24px var(--page-gutter, 38px) 0; align-items: stretch; }
+.oil-workspace-main { min-width: 0; }
+.oil-side-panel { min-width: 0; border-left: 1px solid var(--line); padding: 24px 0 24px 28px; }
+.oil-side-panel .oil-selected-detail, .oil-side-panel .stock-editor { border: 0; background: none; padding: 0; margin: 0; }
+.oil-side-panel .stock-section-title { flex-wrap: nowrap; gap: 12px; align-items: start; }
+.oil-side-panel h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.oil-side-panel .icon-button { flex-shrink: 0; }
+.oil-side-panel .oil-selected-detail dl { display: grid; gap: 20px; }
+.oil-side-panel .stock-row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.oil-side-panel .stock-row-actions > button:first-child { grid-column: 1 / -1; }
+.oil-side-panel .stock-editor fieldset { grid-template-columns: 1fr; gap: 16px; }
+.oil-side-panel .stock-form-actions { flex-wrap: wrap; }
+.oil-panel-critical h2 { margin: 14px 0 8px; font-size: 1.25rem; font-weight: 500; letter-spacing: -.035em; }
+.oil-critical-summary, .oil-critical-none { color: var(--muted); font-size: .78rem; line-height: 1.6; }
+.oil-panel-critical ul { list-style: none; padding: 0; margin: 22px 0 0; }
+.oil-panel-critical li { border-top: 1px solid var(--line); }
+.oil-critical-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.oil-critical-item > span:first-child { display: grid; gap: 4px; min-width: 0; }
+.oil-critical-item strong { overflow-wrap: anywhere; font-size: .8rem; }
+.oil-critical-item small { color: var(--muted); font-size: .7rem; }
+.oil-critical-item:hover strong { text-decoration: underline; }
+.oil-vessel-name { height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; overflow-wrap: anywhere; text-align: center; font: 600 13px/1.15 Inter, Arial, sans-serif; color: #28342c; }
+.oil-shelf-item:hover .oil-vessel { filter: none; }
+.raw-material-actions { margin-top: 0; }
+.raw-material-workspace { margin-top: 24px; }
+.raw-material-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; min-width: 0; }
+.raw-material-column { min-width: 0; border-top: 2px solid #7c8780; }
+.raw-material-column > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 0 10px; border-bottom: 1px solid var(--line); }
+.raw-material-column-title { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.raw-material-column-title > svg { flex: 0 0 auto; margin-top: 2px; color: #6e7972; }
+.raw-material-column-title h2 { margin: 0; font-size: .95rem; font-weight: 500; letter-spacing: -.02em; }
+.raw-material-column-title span { display: block; margin-top: 4px; color: var(--muted); font-size: .68rem; }
+.raw-material-column .icon-button { flex: 0 0 auto; width: 30px; height: 30px; }
+.raw-material-column-count { padding: 9px 0; color: var(--muted); font: 500 .62rem 'DM Mono', monospace; text-transform: uppercase; letter-spacing: .04em; }
+.raw-material-column ul { list-style: none; padding: 0; margin: 0; }
+.raw-material-column li { border-top: 1px solid var(--line); }
+.raw-material-item { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; padding: 12px 8px; border: 0; background: transparent; text-align: left; color: var(--ink); cursor: pointer; }
+.raw-material-item:hover, .raw-material-item.selected { background: #eceee8; }
+.raw-material-item-name { min-width: 0; overflow-wrap: anywhere; font-size: .78rem; font-weight: 600; }
+.raw-material-item > strong { white-space: nowrap; text-align: right; font-size: .78rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.raw-material-item > strong small { color: var(--muted); font-size: .67rem; font-weight: 400; }
+.raw-material-item-meta { grid-column: 1 / -1; overflow-wrap: anywhere; color: var(--muted); font-size: .68rem; line-height: 1.45; }
+.raw-material-empty { display: grid; gap: 8px; padding: 16px 4px; color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.raw-material-empty .text-button { justify-self: start; text-align: left; font-size: .72rem; }
+.raw-material-side-panel .raw-material-detail, .raw-material-side-panel .raw-material-editor, .raw-material-side-panel .raw-material-summary { margin: 0; padding: 0; border: 0; background: none; }
+.raw-material-side-panel .stock-section-title { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+.raw-material-side-panel h2 { margin: 10px 0; font-size: 1.3rem; font-weight: 500; overflow-wrap: anywhere; }
+.raw-material-side-panel .icon-button { flex: 0 0 auto; }
+.raw-material-side-panel dl { display: grid; gap: 18px; margin: 20px 0 24px; font-size: .78rem; }
+.raw-material-side-panel dt { margin-bottom: 5px; color: var(--muted); }
+.raw-material-side-panel dd { margin: 0; overflow-wrap: anywhere; }
+.raw-material-side-panel .raw-material-editor fieldset { display: grid; grid-template-columns: 1fr; gap: 15px; min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.raw-material-side-panel .stock-form-actions { flex-wrap: wrap; }
+.raw-material-summary > p { color: var(--muted); font-size: .78rem; line-height: 1.55; }
+.raw-material-summary ul { list-style: none; margin: 22px 0 0; padding: 0; }
+.raw-material-summary li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .76rem; }
+.raw-material-summary li strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.raw-material-error { margin-inline: var(--page-gutter, 38px); }
+@media (max-width: 900px) {
+  .oil-workspace { grid-template-columns: minmax(0, 1fr); }
+  .oil-side-panel { display: none; }
+  .oil-side-panel.is-open { display: block; position: fixed; top: 76px; right: 0; bottom: 0; width: min(360px, 100vw); max-height: none; z-index: 12; background: var(--paper); padding: 24px; box-shadow: -12px 0 30px #11111120; }
+}
+@media (max-width: 720px) { .oil-side-panel.is-open { top: 64px; padding: 20px; } }
+@media (max-width: 1100px) { .stock-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .stocks-page { padding: 0 0 40px; }
+  .stocks-title-row { align-items: flex-start; flex-direction: column; gap: 14px; padding-inline: var(--page-gutter, 16px); }
+  .stocks-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; }
+  .stocks-heading .eyebrow span { display: inline; }
+  .stocks-heading .hero-copy { padding: 20px 0 0; }
+  .stocks-actions { flex-wrap: wrap; margin-inline: var(--page-gutter, 16px); }
+  .stock-count { flex: 0 0 100%; margin-right: 0; }
+  .stock-search { flex: 1 1 auto; }
+  .stock-error { margin-inline: var(--page-gutter, 16px); }
+  .stock-message:not(:empty) { margin-inline: var(--page-gutter, 16px); }
+  .oil-workspace { margin-inline: var(--page-gutter, 16px); }
+  .stock-history { margin: 40px var(--page-gutter, 16px) 0; }
+  .stock-areas { justify-content: flex-start; }
+  .stock-areas button { font-size: .66rem; padding: 7px; }
+  .stock-areas { gap: 8px; margin: 0; }
+  .stock-metrics { grid-template-columns: 1fr; }
+  .stock-metrics > div { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+  .stock-metrics > div:last-child { border-bottom: 0; }
+  .stock-editor { padding: 16px; }
+  .stock-editor fieldset { grid-template-columns: 1fr; }
+  .stock-area-placeholder { margin-inline: var(--page-gutter, 16px); padding: 18px; }
+  .raw-material-board { grid-template-columns: 1fr; gap: 22px; }
+  .raw-material-error { margin-inline: var(--page-gutter, 16px); }
+}
+@media (max-width: 1100px) { .stock-areas { display: flex; } }

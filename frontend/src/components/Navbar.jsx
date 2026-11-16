@@ -3,6 +3,7 @@ import {
   CircleHelp,
   Factory,
   LayoutDashboard,
+  Package,
   Settings,
   Wrench,
   X,
@@ -13,6 +14,7 @@ const navItems = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
   { id: 'planning', label: 'Planning équipes', icon: CalendarDays },
   { id: 'equipment', label: 'Équipements', icon: Factory },
+  { id: 'stocks', label: 'Stocks', icon: Package },
   { id: 'workorders', label: 'Interventions', icon: Wrench, soon: true },
 ]
 
@@ -51,8 +53,8 @@ function Navbar({ active, onNavigate, open, onClose }) {
         <button className="nav-item"><Settings size={18} /><span>Paramètres</span></button>
         <button className="nav-item"><CircleHelp size={18} /><span>Centre d’aide</span></button>
         <div className="user-card">
-          <div className="avatar">FD</div>
-          <div><strong>Flavien Dupont</strong><span>Responsable maintenance</span></div>
+          <div className="avatar">FT</div>
+          <div><strong>Flavien Tourtet</strong><span>Responsable maintenance</span></div>
         </div>
       </div>
     </aside>
