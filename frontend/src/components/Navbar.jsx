@@ -1,14 +1,19 @@
+import { useState } from 'react'
 import {
   CalendarDays,
   CircleHelp,
   Factory,
   LayoutDashboard,
+  Lock,
+  LogOut,
   Package,
   Settings,
+  Users,
   Wrench,
   X,
 } from 'lucide-react'
 import '../App.css'
+import { canOpenPage } from '../auth/permissions'
 
 const navItems = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
@@ -21,13 +26,22 @@ const navItems = [
 function Logo() {
   return (
     <div className="brand" aria-label="Atelier">
-      <img src="./public/FSD-logo.png" className="brand-logo"></img>
+      <img src="/FSD-logo.png" className="brand-logo" alt=""/>
       <span className="brand-name">FSD</span>
     </div>
   )
 }
 
-function Navbar({ active, onNavigate, open, onClose }) {
+function Navbar({ active, onNavigate, open, onClose, user, onLogout }) {
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [error, setError] = useState('')
+  async function signOut() {
+    if (loggingOut) return
+    setLoggingOut(true); setError('')
+    try { await onLogout() }
+    catch (err) { setError(err.message) }
+    finally { setLoggingOut(false) }
+  }
   return (
     <aside className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="sidebar-top">
@@ -36,26 +50,32 @@ function Navbar({ active, onNavigate, open, onClose }) {
       </div>
       <nav className="primary-nav" aria-label="Navigation principale">
         <p className="nav-label">ESPACE DE TRAVAIL</p>
-        {navItems.map(({ id, label, icon: Icon, soon }) => (
+        {navItems.map(({ id, label, icon: Icon, soon }) => {
+          const allowed = canOpenPage(user, id)
+          return (
           <button
             key={id}
             className={`nav-item ${active === id ? 'active' : ''}`}
-            onClick={() => !soon && onNavigate(id)}
-            aria-disabled={soon}
+            onClick={() => allowed && !soon && onNavigate(id)}
+            disabled={!allowed || !!soon}
+            aria-disabled={!allowed || !!soon}
+            title={!allowed ? 'Vous n’avez pas accès à cette rubrique.' : soon ? 'Fonctionnalité à venir' : undefined}
           >
             <Icon size={18} strokeWidth={1.8} />
             <span>{label}</span>
-            {soon && <span className="soon">BIENTÔT</span>}
+            {!allowed ? <Lock className="nav-lock" size={13} aria-label="Accès non autorisé"/> : soon && <span className="soon">BIENTÔT</span>}
           </button>
-        ))}
+        )})}
       </nav>
       <div className="sidebar-bottom">
-        <button className="nav-item"><Settings size={18} /><span>Paramètres</span></button>
-        <button className="nav-item"><CircleHelp size={18} /><span>Centre d’aide</span></button>
+        <button className={`nav-item ${active === 'users' ? 'active' : ''}`} disabled={!user.is_admin} aria-disabled={!user.is_admin} onClick={() => user.is_admin && onNavigate('users')} title={!user.is_admin ? 'Réservé aux administrateurs' : undefined}><Users size={18}/><span>Utilisateurs</span>{!user.is_admin && <Lock className="nav-lock" size={13}/>}</button>
+        <button className="nav-item" disabled aria-disabled="true" title="Fonctionnalité à venir"><Settings size={18} /><span>Paramètres</span></button>
+        <button className="nav-item" disabled aria-disabled="true" title="Fonctionnalité à venir"><CircleHelp size={18} /><span>Centre d’aide</span></button>
         <div className="user-card">
-          <div className="avatar">FT</div>
-          <div><strong>Flavien Tourtet</strong><span>Responsable maintenance</span></div>
+          <button type="button" className="user-profile" onClick={() => onNavigate('account')} title="Mon compte"><div className="avatar">{user.initials || user.display_name.slice(0, 2).toLocaleUpperCase('fr')}</div><div><strong>{user.display_name}</strong><span>{user.role}</span></div></button>
+          <button type="button" className="user-logout" disabled={loggingOut} onClick={signOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
         </div>
+        {error && <p className="user-logout-error" role="alert">{error}</p>}
       </div>
     </aside>
   )

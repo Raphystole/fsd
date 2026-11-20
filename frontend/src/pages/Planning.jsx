@@ -7,8 +7,8 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
-import Papa from 'papaparse'
 import '../App.css'
+import { useAuth } from '../auth/AuthContext'
 
 const getWeek = (offset = 0) => {
     const today = new Date()
@@ -109,214 +109,15 @@ const technicians = [
   { id: 'v3', name: 'Manon Lefèvre', initials: 'ML', role: 'Automaticienne', teamId: 'vsd' },
   { id: 'v4', name: 'Baptiste Girard', initials: 'BG', role: 'Mécanicien', teamId: 'vsd' },
 ]
-import * as XLSX from 'xlsx'
-
-const XLSX_URL =
-  'https://docs.google.com/spreadsheets/d/1UYQFHYg5YOIV-nhL14_cTz8Rnhn9Ec2obnFE42HsS_o/export?format=xlsx'
-
-  function getSheetName(date) {
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const year = date.getFullYear()
-  
-    return `${month}${year}`
-  }
-
-  async function loadPlanning(date) {
-    const response = await fetch(XLSX_URL)
-  
-    if (!response.ok) {
-      throw new Error('Impossible de charger le planning')
-    }
-  
-    const buffer = await response.arrayBuffer()
-  
-    const workbook = XLSX.read(buffer, {
-      type: 'array',
-    })
-  
-    const sheetName = getSheetName(date)
-    const sheet = workbook.Sheets[sheetName]
-  
-    if (!sheet) {
-      throw new Error(`Onglet ${sheetName} introuvable`)
-    }
-  
-    const rows = XLSX.utils.sheet_to_json(sheet, {
-      header: 1,
-      defval: '',
-      raw: false,
-    })
-  
-    return rows
-  }
-
-const rows = await loadPlanning(new Date())
-
-console.log("test")
-console.log(rows)
-
-const normalize = value => (value ?? '').trim()
-
-function formatSheetDate(date) {
-    const day = String(date.getDate()).padStart(2, '0')
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const year = date.getFullYear()
-  
-    return `${day}/${month}/${year}`
-  }
-
-  
-function parseTimeRange(value) {
-    const text = normalize(value)
-  
-    const match = text.match(
-      /(\d{1,2})(?:h(\d{2}))?\s*[-/–—]\s*(\d{1,2})(?:h(\d{2}))?/i
-    )
-  
-    if (!match) return null
-  
-    return {
-      start: formatTime(match[1], match[2]),
-      end: formatTime(match[3], match[4]),
-    }
-  }
-
-  function formatTime(hour, minute = '00') {
-    return `${String(Number(hour)).padStart(2, '0')}:${minute || '00'}`
-  }
-  
-
-function getMaintenanceForDate(rows, targetDate) {
-    // Find the row containing the requested date
-    const dateRowIndex = rows.findIndex(
-      row => normalize(row[0]) === formatSheetDate(targetDate)
-    )
-  
-    if (dateRowIndex === -1) {
-      return []
-    }
-
-    const shifts = {
-        1: {interval: rows[dateRowIndex-2][4]},
-        2: {interval: rows[dateRowIndex-2][5]},
-        3: {interval: rows[dateRowIndex-2][6]}
-    }
-
-    const values = rows.slice(dateRowIndex, dateRowIndex + 34).map(row => row.slice(3, 7))
-
-    const parseInterval = (interval) => {
-        const match = interval.match(
-          /(\d{1,2})h(?:\d{2})?\s*-\s*(\d{1,2})h(?:\d{2})?/i
-        )
-      
-        if (!match) {
-          return {
-            start: null,
-            end: null
-          }
-        }
-      
-        return {
-          startHour: Number(match[1]),
-          endHour: Number(match[2])
-        }
-      }
-
-    const maintenance = values.flatMap(row => {
-        const type = row[0]?.trim()
-
-        if (!type?.startsWith("Maintenance")) {
-            return []
-        }
-
-        const customInterval = type
-            .replace("Maintenance", "")
-            .trim()
-
-        return row.slice(1).flatMap((name, index) => {
-            if (!name?.trim()) {
-                return []
-            }
-
-            const interval = customInterval || shifts[index + 1]?.interval
-            const { startHour, endHour } = parseInterval(interval)
-
-            const start = new Date(targetDate)
-            const end = new Date(targetDate)
-
-            if(startHour>endHour){
-                start.setDate(targetDate.getDate() - 1)
-                start.setHours(startHour)
-            }
-            else{
-                start.setHours(startHour)
-            }
-            end.setHours(endHour)
-
-            return [{
-            name: name.trim(),
-            start,
-            end
-            }]
-        })
-        })
-        
-    console.log(maintenance)
-    
-    return maintenance
-  }
-
-const date = new Date("2026-09-30")
-const maintenance = getMaintenanceForDate(
-    rows,
-    date
-)
-
 function Planning() {
+  const { can } = useAuth()
     const [weekOffset, setWeekOffset] = useState(0)
 
     const days = useMemo(() => {
         return getWeek(weekOffset)
     }, [weekOffset])
 
-    const maintenance = useMemo(() => {
-        return days.flatMap(day => {
-          const rows = loadPlanning(day.date)
-      
-          return getMaintenanceForDate(
-            rows,
-            day.date
-          )
-        })
-      }, [days])
-
-      const peoplePlanning = useMemo(() => {
-        const people = new Map()
-      
-        for (const item of maintenance) {
-          if (!people.has(item.name)) {
-            people.set(item.name, [])
-          }
-      
-          people.get(item.name).push(item)
-        }
-      
-        return Array.from(
-          people,
-          ([name, slots]) => ({
-            name,
-            slots: slots.sort(
-              (a, b) => a.start - b.start
-            ),
-          })
-        ).sort((a, b) =>
-          a.name.localeCompare(b.name, 'fr')
-        )
-      }, [maintenance])
-
-    console.log(peoplePlanning)
   const [mode, setMode] = useState('Semaine')
-  const weekLabel = useMemo(() => '21 — 27 septembre 2026', [])
   const coverage = [
     { start: 'Lun. 00:00', end: 'Lun. 13:00', count: 6, hours: 13 },
     { start: 'Lun. 13:00', end: 'Lun. 21:00', count: 5, hours: 8, active: true },
@@ -345,7 +146,7 @@ function Planning() {
           <div className="view-toggle" aria-label="Période affichée">
             {['Jour', 'Semaine', 'Mois'].map(item => <button key={item} className={mode === item ? 'active' : ''} onClick={() => setMode(item)}>{item}</button>)}
           </div>
-          <button className="outline-button">Gérer les équipes <ArrowUpRight size={17} /></button>
+          <button className="outline-button" disabled={!can('planning', 'write')} title={!can('planning', 'write') ? 'Lecture seule' : undefined}>Gérer les équipes <ArrowUpRight size={17} /></button>
         </div>
 
         <div className="schedule-toolbar">
@@ -361,7 +162,7 @@ function Planning() {
           <div className="schedule-grid">
             <div className="schedule-corner"><span>PERSONNES</span><small>Nom et équipe</small></div>
             {days.map(
-                (day, index) =>
+                (day) =>
                 <div 
                     className={`day-head ${day.today.toDateString() === day.date.toDateString() ? 'today' : ''}`}
                     key={day.dateNumber}

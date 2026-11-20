@@ -1,34 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowUpRight,
-  Bell,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
   Clock3,
-  Factory,
-  Gauge,
-  LayoutDashboard,
-  Menu,
-  Search,
-  Settings,
-  ShieldCheck,
   Users,
-  Wrench,
-  X,
 } from 'lucide-react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
 
 import Navbar from "./components/Navbar"
 import Header from "./components/Header"
 
 import Planning from "./pages/Planning"
-import Conveyor from './pages/Conveyor'
+import Equipments from './pages/Equipments'
 import Stocks from './pages/Stocks'
+import UsersManagement from './pages/Users'
+import Login, { Account, PasswordChange } from './pages/Login'
+import AuthProvider from './auth/AuthProvider'
+import { useAuth } from './auth/AuthContext'
+import { canOpenPage, firstAllowedPage } from './auth/permissions'
 
 const teams = [
   { id: 'a', name: 'Équipe A', lead: 'M. Laurent', people: 6, color: '#146ef5' },
@@ -46,7 +34,7 @@ function MetricCard({ index, label, value, detail, accent }) {
   )
 }
 
-function MainPage({ onNavigate }) {
+function MainPage({ onNavigate, canNavigate }) {
   return (
     <div className="page dashboard-page">
       <section className="hero-grid">
@@ -63,7 +51,7 @@ function MainPage({ onNavigate }) {
             <div className="progress"><i /></div>
             <small>6 h 28 restantes</small>
           </div>
-          <button className="primary-cta" onClick={() => onNavigate('planning')}>Ouvrir le planning <ArrowUpRight size={19} /></button>
+          <button className="primary-cta" disabled={!canNavigate('planning')} onClick={() => onNavigate('planning')}>Ouvrir le planning <ArrowUpRight size={19} /></button>
         </div>
       </section>
 
@@ -77,7 +65,7 @@ function MainPage({ onNavigate }) {
       <section className="today-section">
         <div className="section-heading">
           <div><span className="section-kicker">AUJOURD’HUI</span><h2>Équipes en poste</h2></div>
-          <button className="text-button" onClick={() => onNavigate('planning')}>Voir la semaine <ArrowUpRight size={17} /></button>
+          <button className="text-button" disabled={!canNavigate('planning')} onClick={() => onNavigate('planning')}>Voir la semaine <ArrowUpRight size={17} /></button>
         </div>
         <div className="team-strip">
           {teams.slice(0, 3).map((team, index) => (
@@ -94,29 +82,37 @@ function MainPage({ onNavigate }) {
   )
 }
 
-export default function App() {
-  const [active, setActive] = useState('dashboard')
+function AuthenticatedApp() {
+  const { user, logout } = useAuth()
+  const [active, setActive] = useState(() => firstAllowedPage(user))
   const [navOpen, setNavOpen] = useState(false)
+  const effectivePage = canOpenPage(user, active) ? active : firstAllowedPage(user)
   const navigate = (page) => {
+    if (!canOpenPage(user, page)) return
     setActive(page);
     setNavOpen(false)
   }
   const renderPage = () => {
-    switch (active) {
+    switch (effectivePage) {
       case 'equipment':
-        return <Conveyor />
+        return <Equipments />
       case 'stocks':
         return <Stocks />
       case 'planning':
         return <Planning />
-
+      case 'users':
+        return user.is_admin ? <UsersManagement /> : <Account />
+      case 'account':
+        return <Account />
+      case 'dashboard':
+        return <MainPage onNavigate={navigate} canNavigate={page => canOpenPage(user, page)}/>
       default:
-        return <MainPage onNavigate={navigate} />
+        return <p className="access-empty">Vous n’avez pas accès à cette rubrique.</p>
     }
   }
   return (
     <div className="app-shell">
-      <Navbar active={active} onNavigate={navigate} open={navOpen} onClose={() => setNavOpen(false)} />
+      <Navbar active={effectivePage} onNavigate={navigate} user={user} onLogout={logout} open={navOpen} onClose={() => setNavOpen(false)} />
       {navOpen && <button className="nav-backdrop" onClick={() => setNavOpen(false)} aria-label="Fermer le menu" />}
       <div className="content-shell">
         <Header onMenu={() => setNavOpen(true)} />
@@ -124,5 +120,17 @@ export default function App() {
       </div>
     </div>
   )
+}
+
+function SessionGate() {
+  const { user, loading } = useAuth()
+  if (loading) return <div className="auth-loading" role="status">Chargement de votre session…</div>
+  if (!user) return <Login />
+  if (user.must_change_password) return <PasswordChange mandatory />
+  return <AuthenticatedApp key={user.id}/>
+}
+
+export default function App() {
+  return <AuthProvider><SessionGate/></AuthProvider>
 }
 

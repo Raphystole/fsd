@@ -4,13 +4,14 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, inspect, select, text
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, func, inspect, select, text
+from sqlalchemy.orm import Mapped, Session, joinedload, mapped_column, relationship
 from sqlalchemy.types import Uuid
 
 from .database import Base, get_db
+from .auth import require_permission
 
 
 class Oil(Base):
@@ -23,6 +24,8 @@ class Oil(Base):
     minimum: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    display_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 def migrate_oil_capacity(engine):
@@ -42,6 +45,11 @@ class OilMovement(Base):
     balance: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     note: Mapped[str] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    oil: Mapped[Oil] = relationship()
+
+    @property
+    def oil_name(self):
+        return self.oil.name
 
 
 class RawMaterial(Base):
@@ -79,6 +87,18 @@ class OilCreate(OilFields):
 class OilRead(OilCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    display_order: int | None = None
+
+
+class OilOrderWrite(BaseModel):
+    oil_ids: list[uuid.UUID]
+
+    @field_validator("oil_ids")
+    @classmethod
+    def unique_oils(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Chaque bidon doit apparaître une seule fois dans l’ordre choisi")
+        return value
 
 
 class MovementCreate(BaseModel):
@@ -100,6 +120,7 @@ class MovementRead(MovementCreate):
     oil_id: uuid.UUID
     balance: Decimal
     created_at: datetime
+    oil_name: str
 
 
 class RawMaterialFields(BaseModel):
@@ -127,19 +148,19 @@ class RawMaterialRead(RawMaterialFields):
 router = APIRouter(prefix="/api/stocks", tags=["Stocks"])
 
 
-@router.get("/oils", response_model=list[OilRead])
+@router.get("/oils", response_model=list[OilRead], dependencies=[Depends(require_permission("stocks.lubricants"))])
 def list_oils(db: Session = Depends(get_db)):
-    return db.scalars(select(Oil).order_by(Oil.name)).all()
+    return db.scalars(select(Oil).where(Oil.deleted_at.is_(None)).order_by(Oil.display_order.asc().nulls_last(), Oil.name, Oil.id)).all()
 
 
-@router.get("/materials", response_model=list[RawMaterialRead])
+@router.get("/materials", response_model=list[RawMaterialRead], dependencies=[Depends(require_permission("stocks.outdoor"))])
 def list_materials(db: Session = Depends(get_db)):
     return db.scalars(
         select(RawMaterial).order_by(RawMaterial.category, RawMaterial.name)
     ).all()
 
 
-@router.post("/materials", response_model=RawMaterialRead, status_code=201)
+@router.post("/materials", response_model=RawMaterialRead, status_code=201, dependencies=[Depends(require_permission("stocks.outdoor"))])
 def create_material(payload: RawMaterialFields, db: Session = Depends(get_db)):
     material = RawMaterial(**payload.model_dump())
     db.add(material)
@@ -148,7 +169,7 @@ def create_material(payload: RawMaterialFields, db: Session = Depends(get_db)):
     return material
 
 
-@router.put("/materials/{material_id}", response_model=RawMaterialRead)
+@router.put("/materials/{material_id}", response_model=RawMaterialRead, dependencies=[Depends(require_permission("stocks.outdoor"))])
 def edit_material(material_id: uuid.UUID, payload: RawMaterialFields, db: Session = Depends(get_db)):
     material = db.get(RawMaterial, material_id)
     if material is None:
@@ -160,10 +181,12 @@ def edit_material(material_id: uuid.UUID, payload: RawMaterialFields, db: Sessio
     return material
 
 
-@router.post("/oils", response_model=OilRead, status_code=201)
+@router.post("/oils", response_model=OilRead, status_code=201, dependencies=[Depends(require_permission("stocks.lubricants"))])
 def create_oil(payload: OilCreate, db: Session = Depends(get_db)):
     validate_capacity(payload.capacity, payload.quantity, payload.minimum)
-    oil = Oil(**payload.model_dump())
+    lock_oil_order(db)
+    last_order = db.scalar(select(func.max(Oil.display_order)))
+    oil = Oil(**payload.model_dump(), display_order=(last_order + 1 if last_order is not None else 0))
     db.add(oil)
     db.flush()
     db.add(OilMovement(oil_id=oil.id, kind="inventaire", quantity=oil.quantity,
@@ -172,14 +195,42 @@ def create_oil(payload: OilCreate, db: Session = Depends(get_db)):
     return oil
 
 
+def lock_oil_order(db):
+    """Sérialise les ajouts et réorganisations du même stock sous PostgreSQL."""
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(732041954)"))
+
+
+@router.put("/oils/order", response_model=list[OilRead], dependencies=[Depends(require_permission("stocks.lubricants", "write"))])
+def reorder_oils(payload: OilOrderWrite, db: Session = Depends(get_db)):
+    lock_oil_order(db)
+    oils = db.scalars(select(Oil).where(Oil.deleted_at.is_(None)).order_by(Oil.id).with_for_update()).all()
+    by_id = {oil.id: oil for oil in oils}
+    if set(payload.oil_ids) != set(by_id):
+        raise HTTPException(409, "La liste des bidons a changé. Actualisez le stock avant de modifier son ordre.")
+    for position, oil_id in enumerate(payload.oil_ids):
+        by_id[oil_id].display_order = position
+    db.commit()
+    return [by_id[oil_id] for oil_id in payload.oil_ids]
+
+
 def require_oil(db, oil_id):
-    oil = db.scalar(select(Oil).where(Oil.id == oil_id).with_for_update())
+    oil = db.scalar(select(Oil).where(Oil.id == oil_id, Oil.deleted_at.is_(None)).with_for_update())
     if oil is None:
         raise HTTPException(404, "Huile introuvable")
     return oil
 
 
-@router.put("/oils/{oil_id}", response_model=OilRead)
+@router.delete("/oils/{oil_id}", status_code=204, dependencies=[Depends(require_permission("stocks.lubricants", "write"))])
+def delete_oil(oil_id: uuid.UUID, db: Session = Depends(get_db)):
+    lock_oil_order(db)
+    oil = require_oil(db, oil_id)
+    oil.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.put("/oils/{oil_id}", response_model=OilRead, dependencies=[Depends(require_permission("stocks.lubricants"))])
 def edit_oil(oil_id: uuid.UUID, payload: OilFields, db: Session = Depends(get_db)):
     oil = require_oil(db, oil_id)
     validate_capacity(payload.capacity, oil.quantity, payload.minimum)
@@ -189,14 +240,14 @@ def edit_oil(oil_id: uuid.UUID, payload: OilFields, db: Session = Depends(get_db
     return oil
 
 
-@router.get("/movements", response_model=list[MovementRead])
+@router.get("/movements", response_model=list[MovementRead], dependencies=[Depends(require_permission("stocks.lubricants"))])
 def list_movements(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     oil_id: uuid.UUID | None = None,
     db: Session = Depends(get_db),
 ):
-    statement = select(OilMovement)
+    statement = select(OilMovement).options(joinedload(OilMovement.oil))
     if oil_id is not None:
         statement = statement.where(OilMovement.oil_id == oil_id)
     return db.scalars(
@@ -206,7 +257,7 @@ def list_movements(
     ).all()
 
 
-@router.post("/oils/{oil_id}/movements", response_model=OilRead, status_code=201)
+@router.post("/oils/{oil_id}/movements", response_model=OilRead, status_code=201, dependencies=[Depends(require_permission("stocks.lubricants"))])
 def create_movement(oil_id: uuid.UUID, payload: MovementCreate, db: Session = Depends(get_db)):
     oil = require_oil(db, oil_id)
     if payload.kind != "inventaire" and payload.quantity == 0:

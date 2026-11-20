@@ -85,6 +85,18 @@
 .oil-shelf-item .oil-vessel-stage { height: 205px; width: 100%; padding: 0; }
 .oil-shelf-item .oil-vessel { margin-bottom: 0; }
 .oil-shelf-item.selected .oil-vessel { filter: none; }
+.oil-order-toolbar { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; min-width: 0; }
+.oil-order-toolbar .oil-order-toggle { flex: 0 0 auto; min-height: 30px; height: 30px; padding: 5px 8px; gap: 6px; font-size: .7rem; }
+.oil-order-toggle[aria-pressed="true"] { background: #e7eae4; border-color: #7d877f; }
+.oil-order-hint { min-width: 0; color: var(--muted); font-size: .72rem; line-height: 1.5; overflow-wrap: anywhere; }
+.oil-shelf-item[draggable="true"] { cursor: grab; }
+.oil-shelf-item.oil-order-picked, .oil-shelf-item.oil-order-target { background: #ebede8; outline: 1px dashed #8a938b; outline-offset: -1px; }
+.oil-shelf-item.oil-order-dragged { opacity: .5; }
+.oil-order-error { margin-top: 12px; }
+.oil-delete-actions { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.oil-delete-actions .oil-delete-button { display: inline-flex; align-items: center; gap: 7px; color: #8d4236; font-size: .75rem; }
+.oil-delete-question { margin-bottom: 8px; overflow-wrap: anywhere; font-size: .8rem; font-weight: 500; }
+.oil-delete-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
 .oil-shelf-level { padding-top: 10px; display: grid; gap: 5px; text-align: center; align-content: start; }
 .oil-shelf-level > strong { font-size: 1.3rem; font-weight: 500; }
 .oil-shelf-level small { font-size: .8rem; }

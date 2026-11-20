@@ -1,0 +1,12 @@
+.fusion-page { min-height: 740px; }
+.fusion-stage { padding: 8px; }
+.fusion-stage > svg { max-width: 1120px; }
+.fusion-sketch path, .fusion-sketch polygon, .fusion-sketch polyline, .fusion-sketch ellipse, .fusion-sketch circle { vector-effect: non-scaling-stroke; }
+.fusion-form-fields { display: grid; gap: 16px; min-width: 0; padding: 0; margin: 0; border: 0; }
+.fusion-form-fields .text-button { justify-self: start; }
+.fusion-footer .text-button { font-size: .68rem; }
+@media (max-width: 720px) {
+  .fusion-page { height: auto; grid-template-rows: auto auto auto auto; }
+  .fusion-stage { min-height: 300px; margin: 10px 16px 20px; }
+  .fusion-detail { overflow-y: visible; }
+}

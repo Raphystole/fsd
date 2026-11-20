@@ -1,0 +1,134 @@
+.equipment-catalog-page { padding-bottom: 38px; }
+.equipment-catalog-heading { margin-bottom: 26px; }
+.equipment-catalog-heading .eyebrow { padding: 28px var(--page-gutter, 38px) 0; }
+.equipment-title-row { padding-inline: var(--page-gutter, 38px); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.equipment-title-row .hero-copy { padding: 24px 0 0; }
+.equipment-title-row h1, .equipment-machine-heading h1 { font-size: clamp(2rem, 3.8vw, 4rem); }
+.equipment-view-switch { display: flex; padding: 3px; border: 1px solid var(--line); gap: 3px; }
+.equipment-view-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 11px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: .72rem; white-space: nowrap; }
+.equipment-view-switch button[aria-pressed=true] { background: #222925; color: #fff; }
+.equipment-catalog-toolbar { display: flex; align-items: center; gap: 12px; margin: 0 var(--page-gutter, 38px) 20px; }
+.equipment-count { margin-right: auto; color: var(--muted); font: .7rem 'DM Mono', monospace; white-space: nowrap; }
+.equipment-search { position: relative; display: flex; align-items: center; flex: 0 1 320px; min-width: 130px; }
+.equipment-search > svg { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
+.equipment-search .form-control { padding-left: 35px; }
+.equipment-add.primary-cta { height: 44px; min-height: 44px; flex-shrink: 0; padding-inline: 12px; font-size: .73rem; }
+.equipment-workspace { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: var(--page-gutter, 38px); align-items: stretch; }
+.equipment-workspace-main { min-width: 0; }
+.equipment-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.equipment-panel-heading .icon-button { flex-shrink: 0; }
+.equipment-machine-panel h2, .equipment-editor h2 { margin: 5px 0 10px; font-size: 1.3rem; font-weight: 500; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.equipment-machine-panel p { font-size: .77rem; line-height: 1.55; color: var(--muted); margin: 9px 0; }
+.equipment-metadata { display: grid; gap: 12px; margin: 17px 0 20px; font-size: .74rem; }
+.equipment-metadata > div { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 8px; }
+.equipment-metadata dt { color: var(--muted); }
+.equipment-metadata dd { margin: 0; overflow-wrap: anywhere; }
+.equipment-full-button { width: 100%; justify-content: space-between; min-height: 40px; font-size: .74rem; padding-inline: 12px; }
+.equipment-sheet-actions { display: grid; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.equipment-sheet-actions .outline-button { width: 100%; justify-content: space-between; gap: 10px; min-height: 38px; padding: 8px 10px; font-size: .72rem; }
+.equipment-sheet-actions .outline-button > svg { flex-shrink: 0; }
+.equipment-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.equipment-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; padding: 12px; background: transparent; border: 1px solid var(--line); text-align: left; cursor: pointer; min-width: 0; }
+.equipment-card:hover { border-color: #6d7b70; background: #ecefe7; }
+.equipment-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.equipment-card-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: .62rem 'DM Mono', monospace; color: var(--muted); letter-spacing: .04em; }
+.equipment-card > svg { display: block; width: 100%; height: 100px; margin: 2px 0 5px; }
+.equipment-card .conveyor-sketch :is(path, polygon, polyline, ellipse, circle) { vector-effect: none; }
+.equipment-card-name { font-size: .92rem; letter-spacing: -.025em; font-weight: 500; overflow-wrap: anywhere; }
+.equipment-card-zone { font-size: .69rem; color: var(--muted); margin-top: 4px; }
+.equipment-card-note { font-size: .63rem; color: #637267; margin-top: 4px; line-height: 1.4; }
+.equipment-plan { border: 1px solid var(--line); background: #f3f4ef; }
+.equipment-plan-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; font: .57rem 'DM Mono', monospace; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); }
+.equipment-plan > svg { display: block; width: 100%; max-height: 650px; }
+.factory-footprint { fill: #f8f9f5; stroke: #8f9b90; stroke-width: 3; }
+.factory-rooms > path { stroke: #d1d7cd; stroke-width: 1.5; }
+.factory-zone-labels { font: 12px 'DM Mono', monospace; fill: #8a958b; letter-spacing: 1.5px; text-anchor: middle; }
+.factory-machine { cursor: pointer; outline: none; }
+.factory-machine-hit { fill: transparent; stroke: transparent; stroke-width: 2; }
+.factory-machine-label { fill: #fafbf7; stroke: #a4afa3; stroke-width: 1.5; }
+.factory-machine > text { fill: #26372c; font: 500 14px Inter, Arial, sans-serif; text-anchor: middle; pointer-events: none; }
+.factory-machine:hover .factory-machine-label, .factory-machine.is-selected .factory-machine-label, .factory-machine:focus-visible .factory-machine-label { stroke: #364e3e; stroke-width: 3; fill: #e6eddf; }
+.factory-machine:focus-visible .factory-machine-hit { stroke: #364e3e; }
+.equipment-plan.is-positioning > svg, .equipment-plan.is-positioning .factory-machine { cursor: crosshair; }
+.equipment-plan-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; border-top: 1px solid var(--line); padding: 11px 14px; color: var(--muted); font-size: .61rem; }
+.equipment-plan-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.equipment-plan-legend > span:last-child { margin-left: auto; }
+.equipment-plan-legend i { display: inline-block; width: 9px; height: 9px; border: 1px solid #6f8271; background: #bccbbe; }
+.equipment-plan-legend > span:nth-child(2) i { background: #e8ece5; border-color: #c4ccbf; }
+.equipment-unplaced { margin-top: 18px; }
+.equipment-unplaced > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.equipment-unplaced .outline-button { font-size: .73rem; }
+.equipment-error { color: #a24032 !important; font-size: .77rem; line-height: 1.5; }
+.equipment-catalog-notice, .equipment-positioning-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 var(--page-gutter, 38px) 18px; padding: 12px 14px; background: #eeeae1; }
+.equipment-catalog-notice .text-button, .equipment-positioning-notice .text-button { margin-left: auto; }
+.equipment-positioning-notice { background: #e6eddf; color: #435a47; font-size: .76rem; }
+.equipment-message:empty { display: none; }
+.equipment-message { color: #208062 !important; }
+.equipment-no-results, .equipment-loading { color: var(--muted); font-size: .8rem; padding: 20px 0; }
+.equipment-editor-overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px 16px; background: #10171366; }
+.equipment-editor-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 24px; border: 1px solid var(--line); background: var(--paper); }
+.equipment-editor-dialog .equipment-editor { min-width: 0; }
+.equipment-editor-dialog > .equipment-error { margin: 12px 0 0; }
+.equipment-position-dialog { width: min(800px, calc(100vw - 32px)); }
+.equipment-position-dialog h2 { margin: 5px 0 10px; font-size: 1.3rem; font-weight: 500; letter-spacing: -.04em; }
+.equipment-position-dialog .equipment-plan { margin-top: 14px; }
+.equipment-position-dialog .equipment-plan > svg { max-height: 55dvh; }
+.equipment-position-dialog .equipment-positioning-notice { margin: 12px 0; }
+.equipment-editor fieldset, .equipment-component-form fieldset { display: grid; gap: 13px; border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+.equipment-editor label, .equipment-component-form label { display: grid; gap: 7px; font-size: .74rem; }
+.equipment-editor .primary-cta, .equipment-component-form .primary-cta { min-height: 40px; font-size: .75rem; padding-inline: 12px; }
+.equipment-editor .text-button, .equipment-component-form .text-button { justify-self: start; }
+.equipment-editor .equipment-form-help { margin: 0; font-size: .71rem; line-height: 1.5; }
+.equipment-machine-page { height: calc(100dvh - 76px); min-height: 600px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; }
+.equipment-machine-heading { grid-column: 1; }
+.equipment-machine-heading .hero-copy { padding-bottom: 20px; }
+.equipment-machine-heading .eyebrow, .conveyor-heading .eyebrow { justify-content: flex-start; gap: 9px; }
+.equipment-machine-heading .eyebrow button, .conveyor-heading .eyebrow button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.equipment-machine-heading .eyebrow button:hover, .conveyor-heading .eyebrow button:hover { color: var(--ink); text-decoration: underline; }
+.equipment-machine-stage { grid-column: 1; grid-row: 2; min-height: 0; min-width: 0; margin: 20px 24px; padding: 18px; background-image: radial-gradient(circle, #cbd0c9 1px, transparent 1px); background-size: 20px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.equipment-machine-stage > svg { display: block; width: 100%; max-width: 900px; max-height: 100%; min-height: 0; }
+.fusion-stage-caption { display: grid; grid-template-columns: 1fr 1fr 1fr; width: 100%; max-width: 700px; text-align: center; gap: 10px; font: .58rem 'DM Mono', monospace; letter-spacing: .06em; color: var(--muted); }
+.equipment-machine-panel { grid-column: 2; grid-row: 1 / -1; min-width: 0; min-height: 0; overflow-y: auto; padding: 12px 18px; border-left: 1px solid var(--line); }
+.equipment-components { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
+.equipment-components h3 { font-size: .98rem; font-weight: 500; letter-spacing: -.025em; margin: 5px 0 10px; }
+.equipment-component-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-left: 3px solid #64746b; background: #f0f1ec; margin-top: 8px; text-align: left; cursor: pointer; }
+.equipment-component-button:hover { background: #e6ece2; border-color: #839580; }
+.equipment-component-button > span { display: grid; gap: 5px; min-width: 0; }
+.equipment-component-button strong { font-size: .77rem; font-weight: 500; }
+.equipment-component-button small { font-size: .67rem; color: var(--muted); line-height: 1.35; }
+.equipment-component-button > svg { color: #64746b; flex-shrink: 0; }
+.equipment-machine-footer { grid-column: 1; grid-row: 3; margin: 0 var(--page-gutter, 38px); padding: 15px 0; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font: .58rem 'DM Mono', monospace; }
+.equipment-machine-footer .text-button { font: .7rem Inter, Arial, sans-serif; }
+@media (max-width: 1150px) {
+  .equipment-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .equipment-catalog-toolbar { flex-wrap: wrap; }
+  .equipment-count { flex-basis: 100%; }
+  .equipment-search { margin-left: auto; flex-basis: 280px; }
+}
+@media (max-width: 900px) {
+  .equipment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .equipment-catalog-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; }
+  .equipment-title-row { align-items: flex-start; flex-direction: column; gap: 17px; }
+  .equipment-title-row .hero-copy { padding-top: 20px; }
+  .equipment-catalog-toolbar { gap: 10px; }
+  .equipment-search { flex: 1 1 180px; }
+  .equipment-add.primary-cta { font-size: .69rem; }
+  .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .equipment-card { padding: 12px; }
+  .equipment-card > svg { height: 90px; }
+  .equipment-card-name { font-size: .85rem; }
+  .equipment-card-zone { font-size: .65rem; }
+  .equipment-plan-caption { font-size: .5rem; padding-inline: 10px; }
+  .equipment-plan-legend > span:last-child { margin-left: 0; flex-basis: 100%; }
+  .equipment-machine-page { height: auto; min-height: calc(100dvh - 64px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
+  .equipment-machine-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; flex-wrap: wrap; }
+  .equipment-machine-stage { grid-row: 2; padding: 12px; min-height: 240px; margin: 10px 16px 24px; }
+  .equipment-machine-panel { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px 22px; }
+  .equipment-machine-footer { grid-row: 4; flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  .equipment-grid { grid-template-columns: minmax(0, 1fr); }
+  .equipment-editor-dialog { padding: 20px; }
+}

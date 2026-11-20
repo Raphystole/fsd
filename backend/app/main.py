@@ -1,15 +1,20 @@
 from contextlib import asynccontextmanager
+import os
+from urllib.error import URLError
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import Base, SessionLocal, engine, get_db
 from .models import DemandeAchat, HistoriqueStatut
 from .schemas import DemandeCreate, DemandeRead, HistoriqueRead, StatutChange
 from .stocks import router as stocks_router, migrate_oil_capacity
 from .equipment import router as equipment_router
+from .auth import bootstrap_users, require_permission, router as auth_router
 
 
 @asynccontextmanager
@@ -17,6 +22,8 @@ async def lifespan(app: FastAPI):
     # Initialisation adaptée à un prototype local ; utiliser Alembic pour les futures migrations.
     Base.metadata.create_all(bind=engine)
     migrate_oil_capacity(engine)
+    with SessionLocal() as db:
+        bootstrap_users(db)
     yield
 
 
@@ -28,6 +35,15 @@ app = FastAPI(
 )
 app.include_router(stocks_router)
 app.include_router(equipment_router)
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def private_auth_responses(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/health")
@@ -36,14 +52,29 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
-@app.get("/api/demandes", response_model=list[DemandeRead])
+@app.get("/api/planning/workbook", dependencies=[Depends(require_permission("planning", "read"))])
+def planning_workbook():
+    source = os.environ.get("PLANNING_WORKBOOK_URL", "https://docs.google.com/spreadsheets/d/1UYQFHYg5YOIV-nhL14_cTz8Rnhn9Ec2obnFE42HsS_o/export?format=xlsx")
+    if urlsplit(source).scheme not in {"https", "http"}:
+        raise HTTPException(502, "La source du planning n’est pas disponible.")
+    try:
+        with urlopen(source, timeout=15) as workbook:
+            content = workbook.read(20 * 1024 * 1024 + 1)
+        if len(content) > 20 * 1024 * 1024 or not content.startswith(b"PK"):
+            raise HTTPException(502, "Le planning reçu n’est pas un classeur Excel valide.")
+    except (URLError, OSError, TimeoutError):
+        raise HTTPException(502, "Le planning est temporairement indisponible. Réessayez dans quelques instants.")
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/demandes", response_model=list[DemandeRead], dependencies=[Depends(require_permission("purchasing"))])
 def list_demandes(db: Session = Depends(get_db)):
     return db.scalars(
         select(DemandeAchat).order_by(DemandeAchat.created_at.desc(), DemandeAchat.id.desc())
     ).all()
 
 
-@app.get("/api/demandes/{demande_id}", response_model=DemandeRead)
+@app.get("/api/demandes/{demande_id}", response_model=DemandeRead, dependencies=[Depends(require_permission("purchasing"))])
 def get_demande(demande_id: UUID, db: Session = Depends(get_db)):
     return require_demande(db, demande_id)
 
@@ -65,7 +96,7 @@ def record_change(db: Session, demande: DemandeAchat, previous_status: str | Non
     )
 
 
-@app.post("/api/demandes", response_model=DemandeRead, status_code=status.HTTP_201_CREATED)
+@app.post("/api/demandes", response_model=DemandeRead, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("purchasing"))])
 def create_demande(payload: DemandeCreate, db: Session = Depends(get_db)):
     demande = DemandeAchat(**payload.model_dump())
     db.add(demande)
@@ -76,7 +107,7 @@ def create_demande(payload: DemandeCreate, db: Session = Depends(get_db)):
     return demande
 
 
-@app.put("/api/demandes/{demande_id}", response_model=DemandeRead)
+@app.put("/api/demandes/{demande_id}", response_model=DemandeRead, dependencies=[Depends(require_permission("purchasing"))])
 def update_demande(demande_id: UUID, payload: DemandeCreate, db: Session = Depends(get_db)):
     demande = require_demande(db, demande_id)
     ancien_statut = demande.statut
@@ -89,7 +120,7 @@ def update_demande(demande_id: UUID, payload: DemandeCreate, db: Session = Depen
     return demande
 
 
-@app.patch("/api/demandes/{demande_id}/statut", response_model=DemandeRead)
+@app.patch("/api/demandes/{demande_id}/statut", response_model=DemandeRead, dependencies=[Depends(require_permission("purchasing"))])
 def change_statut(demande_id: UUID, payload: StatutChange, db: Session = Depends(get_db)):
     demande = require_demande(db, demande_id)
     if demande.statut != payload.statut:
@@ -101,7 +132,7 @@ def change_statut(demande_id: UUID, payload: StatutChange, db: Session = Depends
     return demande
 
 
-@app.get("/api/demandes/{demande_id}/historique", response_model=list[HistoriqueRead])
+@app.get("/api/demandes/{demande_id}/historique", response_model=list[HistoriqueRead], dependencies=[Depends(require_permission("purchasing"))])
 def get_historique(demande_id: UUID, db: Session = Depends(get_db)):
     require_demande(db, demande_id)
     return db.scalars(
@@ -111,7 +142,7 @@ def get_historique(demande_id: UUID, db: Session = Depends(get_db)):
     ).all()
 
 
-@app.delete("/api/demandes/{demande_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete("/api/demandes/{demande_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_permission("purchasing"))])
 def delete_demande(demande_id: UUID, db: Session = Depends(get_db)):
     demande = require_demande(db, demande_id)
     db.delete(demande)

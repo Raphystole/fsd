@@ -38,6 +38,14 @@ les autres emplacements et les graisses sont prévus pour une prochaine étape.
   de la capacité définie.
 
 Les données sont conservées dans PostgreSQL, dans le volume Docker `data`.
+L’ordre visuel des bidons est enregistré dans `stock_oils.display_order` et partagé
+entre les utilisateurs. Glisser un bidon sur un autre échange leurs places ;
+le bouton **Réorganiser** permet aussi de choisir les deux bidons au toucher ou
+au clavier. Cette action nécessite le droit d’édition des huiles. Les nouveaux
+bidons sont ajoutés à la fin.
+**Supprimer le bidon**, dans sa fiche, demande une confirmation et le retire du
+stock actif. Sa date de suppression est enregistrée dans `stock_oils.deleted_at` ;
+ses mouvements restent consultables avec le nom de l’huile dans l’historique.
 `docker compose -f compose.dev.yaml down` conserve ce volume ; l’option `-v` le supprime.
 
 Développement : `docker compose -f compose.dev.yaml up -d --build` puis ouvrir
@@ -53,3 +61,79 @@ Tests serveur : installer `backend/requirements-dev.txt`, puis exécuter
 `python -m pytest backend/tests --import-mode=prepend` depuis un environnement
 où `backend` est dans `PYTHONPATH`, ou `python -m pytest tests` depuis `backend`.
 Les tests utilisent une base SQLite temporaire distincte du stock réel.
+
+## Parc équipements
+
+La rubrique **Équipements** s’ouvre sur une grille pleine largeur de cinq tuiles
+par ligne sur grand écran et propose aussi une vue de l’usine en plan.
+Chaque tuile reprend la géométrie du dessin de sa fiche et ouvre celle-ci directement.
+Le catalogue initial comprend DISA, la décocheuse Kuttner, la grenailleuse, SK60,
+les fours de fusion, le four de maintien, le malaxeur et le tapis 1SB105 existant.
+Le SK60 est implanté à droite de la sablerie. Le plan est schématique ; les actions
+**Modifier l’équipement** et **Déplacer sur le plan**, dans les fiches, ouvrent
+respectivement le formulaire et le plan de placement.
+
+**Ajouter un équipement** crée une nouvelle fiche. Le dessin des fours de fusion
+regroupe deux fours à induction cylindriques en vue isométrique, leurs couvercles
+d’aspiration et les vérins de basculement fixés aux fours. Six pancartes ouvrent
+les fiches de maintenance correspondantes ; le four 1 est à droite et le four 2
+à gauche. Ces pancartes partagent leur présentation avec le tapis, qui conserve ses fiches
+et son dessin existants. Les autres dessins servent de premiers repères du parc.
+
+Les types, zones et positions sont conservés dans PostgreSQL dans la table
+`maintenance_equipment_layouts`, liée à `maintenance_equipments`. L’ouverture du
+catalogue appelle `POST /api/equipments/catalog/initialize` : cette initialisation
+ajoute les installations manquantes et conserve les fiches et positions existantes.
+La nouvelle table est créée au démarrage de l’API par le mécanisme actuel du projet.
+
+Tests du catalogue, depuis `backend` : `python -m pytest tests/test_equipment.py -q`.
+
+## Utilisateurs et droits d’accès
+
+La page de connexion utilise l’adresse e-mail et un mot de passe. Les comptes,
+les droits et les sessions sont conservés dans PostgreSQL, dans les tables
+`users` et `user_sessions`, créées au démarrage de l’API.
+Les mots de passe sont hachés avec scrypt ; le navigateur conserve uniquement
+un cookie de session HttpOnly, valable 12 heures. Les modifications de données
+nécessitent aussi un jeton CSRF.
+
+Deux comptes sont créés au premier démarrage, sans écraser les comptes existants :
+
+| Identifiant | Nom affiché | Fonction | Accès initial |
+| --- | --- | --- | --- |
+| f.tourtet@fsd-fonderies.fr | Flavien Tourtet | Responsable Maintenance | Administrateur, tous les droits |
+| maintenance@fsd-fonderies.fr | Maintenance | Service Maintenance | Lecture et édition des quatre rubriques de stocks uniquement |
+
+Les mots de passe temporaires sont générés dans le fichier privé
+`backend/app/.local/initial-users.txt` avec la configuration de développement.
+Ce dossier est exclu de Git et de l’image Docker. Dans un conteneur sans montage
+du code source, le fichier se trouve dans `/app/app/.local/initial-users.txt` ;
+le récupérer avant de recréer le conteneur. Le changement de mot de passe est
+obligatoire à la première connexion. Les mots de passe initiaux ne sont jamais
+réappliqués au redémarrage.
+
+La rubrique **Utilisateurs**, réservée aux administrateurs, permet de créer ou
+désactiver un compte, modifier son identité et attribuer un accès **Aucun**,
+**Lecture** ou **Édition** à chaque rubrique. Les quatre zones de stocks disposent
+de droits distincts. Les boutons des rubriques non autorisées restent visibles
+avec un cadenas ; les mêmes restrictions sont vérifiées par l’API.
+
+Un administrateur peut réinitialiser le mot de passe d’un autre compte : le
+nouveau mot de passe provisoire est affiché une fois dans l’interface et doit
+être changé à la prochaine connexion. Le mot de passe de son propre compte
+se change depuis **Mon compte**, accessible en cliquant sur son nom en bas à
+gauche. Les changements de droits, désactivations et réinitialisations révoquent
+les sessions concernées. Le dernier administrateur actif reste protégé.
+
+Configuration facultative de l’API : `AUTH_COOKIE_SECURE=true` pour imposer le
+cookie HTTPS, `AUTH_ALLOWED_ORIGINS` pour ajouter des origines autorisées (séparées
+par des virgules), et `AUTH_BOOTSTRAP_FILE` pour choisir le fichier privé des
+identifiants initiaux. Le téléchargement du classeur de planning est proposé par
+`GET /api/planning/workbook`, soumis au droit de lecture du planning ;
+`PLANNING_WORKBOOK_URL` permet de configurer sa source. La page Planning conserve
+pour l’instant son affichage de démonstration ; aucun classeur n’est téléchargé
+avant la connexion.
+
+Tests des accès et des comptes : `python -m pytest tests/test_auth.py -q`
+depuis `backend`. Ils utilisent une base temporaire et ne changent pas les
+mots de passe des comptes réels.

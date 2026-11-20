@@ -7,8 +7,9 @@ from pathlib import Path
 # Definir avant l'import de app.main (moteur cree au moment de l'import).
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{Path(_tmp.name) / 'test.sqlite'}"
+os.environ["AUTH_BOOTSTRAP_FILE"] = str(Path(_tmp.name) / 'initial-users.txt')
 
-from fastapi.testclient import TestClient  # noqa: E402
+from auth_test_helpers import authenticated_client  # noqa: E402
 from app.main import app  # noqa: E402
 from app.database import engine  # noqa: E402
 
@@ -17,7 +18,7 @@ atexit.register(engine.dispose)
 
 
 def test_crud_et_historique():
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         assert client.get('/api/health').status_code == 200
         response = client.post('/api/demandes', json={
             'designation': 'Roulement SKF',
@@ -51,7 +52,7 @@ def test_crud_et_historique():
 
 
 def test_validation():
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         assert client.post('/api/demandes', json={'designation': '', 'quantite': 0}).status_code == 422
         assert client.post('/api/demandes', json={'designation': 'x', 'lien': 'file:///etc/passwd'}).status_code == 422
         assert client.patch('/api/demandes/00000000-0000-0000-0000-000000000001/statut', json={'statut': 'N/A'}).status_code == 422
