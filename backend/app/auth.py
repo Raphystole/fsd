@@ -32,6 +32,7 @@ RESOURCES = (
     ("stocks.kardex", "KARDEX", "Stocks"),
     ("stocks.lubricants", "Huiles et graisses", "Stocks"),
     ("stocks.outdoor", "Matières premières", "Stocks"),
+    ("stocks.spare_parts_issue", "Valider les sorties de pièces", "Stocks"),
     ("purchasing", "Demandes d’achat", "Maintenance"),
     ("interventions", "Interventions", "Maintenance"),
 )
@@ -442,7 +443,7 @@ def bootstrap_users(db: Session):
             dict(email="f.tourtet@fsd-fonderies.fr", first_name="Flavien", last_name="Tourtet", nickname="", role="Responsable Maintenance", is_admin=True,
                  permissions={key: "write" for key in RESOURCE_KEYS}),
             dict(email="maintenance@fsd-fonderies.fr", first_name="Maintenance", last_name="", nickname="Maintenance", role="Service Maintenance", is_admin=False,
-                 permissions={key: "write" if key.startswith("stocks.") else "none" for key in RESOURCE_KEYS}),
+                 permissions={key: "write" if key.startswith("stocks.") and key != "stocks.spare_parts_issue" else "none" for key in RESOURCE_KEYS}),
         )
         created = []
         for fields in initial:

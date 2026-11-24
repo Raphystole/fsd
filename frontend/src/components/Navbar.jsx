@@ -20,7 +20,7 @@ const navItems = [
   { id: 'planning', label: 'Planning équipes', icon: CalendarDays },
   { id: 'equipment', label: 'Équipements', icon: Factory },
   { id: 'stocks', label: 'Stocks', icon: Package },
-  { id: 'workorders', label: 'Interventions', icon: Wrench, soon: true },
+  { id: 'workorders', label: 'Interventions', icon: Wrench },
 ]
 
 function Logo() {
@@ -68,9 +68,19 @@ function Navbar({ active, onNavigate, open, onClose, user, onLogout }) {
         )})}
       </nav>
       <div className="sidebar-bottom">
-        <button className={`nav-item ${active === 'users' ? 'active' : ''}`} disabled={!user.is_admin} aria-disabled={!user.is_admin} onClick={() => user.is_admin && onNavigate('users')} title={!user.is_admin ? 'Réservé aux administrateurs' : undefined}><Users size={18}/><span>Utilisateurs</span>{!user.is_admin && <Lock className="nav-lock" size={13}/>}</button>
-        <button className="nav-item" disabled aria-disabled="true" title="Fonctionnalité à venir"><Settings size={18} /><span>Paramètres</span></button>
-        <button className="nav-item" disabled aria-disabled="true" title="Fonctionnalité à venir"><CircleHelp size={18} /><span>Centre d’aide</span></button>
+        {canOpenPage(user, 'users') && (
+          <>
+            <button type="button" className={`nav-item ${active === 'users' ? 'active' : ''}`} onClick={() => onNavigate('users')}>
+              <Users size={18} /><span>Utilisateurs</span>
+            </button>
+            <button type="button" className="nav-item" disabled title="Fonctionnalité à venir">
+              <Settings size={18} /><span>Paramètres</span>
+            </button>
+          </>
+        )}
+        <button className="nav-item" disabled aria-disabled="true" title="Fonctionnalité à venir">
+          <CircleHelp size={18} /><span>Centre d’aide</span>
+        </button>
         <div className="user-card">
           <button type="button" className="user-profile" onClick={() => onNavigate('account')} title="Mon compte"><div className="avatar">{user.initials || user.display_name.slice(0, 2).toLocaleUpperCase('fr')}</div><div><strong>{user.display_name}</strong><span>{user.role}</span></div></button>
           <button type="button" className="user-logout" disabled={loggingOut} onClick={signOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>

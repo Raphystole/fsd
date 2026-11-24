@@ -1,0 +1,182 @@
+.ot-editor-dialog {
+  width: 1060px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line, #d7d8d3);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--paper, #f5f5f2);
+  color: var(--ink, #111);
+  font-family: inherit;
+}
+
+.ot-editor-dialog::backdrop {
+  background: #1116;
+}
+
+.ot-editor-dialog .ot-editor-header {
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--line, #d7d8d3);
+}
+
+.ot-editor-dialog .ot-editor-header h2 {
+  margin-top: 5px;
+  font-size: 22px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
+
+.ot-editor-form {
+  margin: 0;
+  min-width: 0;
+}
+
+.ot-editor-feedback {
+  padding: 0 22px;
+}
+
+.ot-editor-feedback:empty {
+  display: none;
+}
+
+.ot-editor-feedback .ot-message {
+  margin: 14px 0 0;
+  padding: 8px 11px;
+  font-size: 12px;
+}
+
+.ot-editor-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 20px 22px;
+  align-items: start;
+}
+
+.ot-editor-fields,
+.ot-editor-details {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+.ot-editor-details {
+  padding-left: 22px;
+  border-left: 1px solid var(--line, #d7d8d3);
+}
+
+.ot-editor-fields > label,
+.ot-editor-details > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink, #111);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ot-editor-dialog .form-control {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+
+.ot-editor-dialog textarea.form-control {
+  height: 110px;
+  min-height: 82px;
+  resize: vertical;
+}
+
+.ot-form-grid.ot-editor-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 12px;
+}
+
+.ot-editor-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  min-width: 0;
+}
+
+.ot-editor-dialog .ot-assignees {
+  padding: 8px 10px 10px;
+}
+
+.ot-editor-dialog .ot-assignee-list {
+  max-height: 140px;
+  margin-bottom: 3px;
+}
+
+.ot-editor-dialog .ot-assignees legend {
+  font-size: 11px;
+}
+
+.ot-editor-dialog .ot-check {
+  padding: 5px 0;
+  font-size: 12px;
+}
+
+.ot-editor-dialog .ot-editor-footer {
+  margin: 0;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line, #d7d8d3);
+  background: var(--paper, #f5f5f2);
+}
+
+@media (min-width: 1100px) {
+  .ot-editor-targets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 761px) and (min-height: 600px) {
+  .ot-editor-targets .searchable-select-menu {
+    top: auto;
+    bottom: calc(100% + 3px);
+  }
+}
+
+@media (max-width: 760px) {
+  .ot-editor-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 17px 18px;
+  }
+
+  .ot-editor-dialog .ot-editor-header,
+  .ot-editor-dialog .ot-editor-footer {
+    padding: 15px 18px;
+  }
+
+  .ot-editor-feedback {
+    padding-inline: 18px;
+  }
+
+  .ot-editor-details {
+    padding: 17px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line, #d7d8d3);
+  }
+
+  .ot-editor-dialog .ot-assignee-list {
+    max-height: 175px;
+  }
+}
+
+@media (max-height: 680px) {
+  .ot-editor-content {
+    padding-block: 14px;
+  }
+
+  .ot-editor-fields,
+  .ot-editor-details {
+    gap: 12px;
+  }
+}

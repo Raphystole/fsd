@@ -1,0 +1,30 @@
+.planning-page { display: grid; align-content: start; gap: 18px; color: var(--ink); background: var(--paper); font-size: .75rem; }
+.planning-header, .planning-week-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.planning-header { justify-content: space-between; padding: 30px var(--page-gutter, 38px) 22px; border-bottom: 1px solid var(--line); }
+.planning-header h1 { margin: 0; }
+.planning-eyebrow { margin: 0 0 9px; color: var(--muted); font-size: .64rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.planning-description { color: var(--muted); font-size: .75rem; margin: 8px 0 0; }
+.planning-page button { font-family: inherit; }
+.planning-button { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 7px 10px; font-size: .75rem; cursor: pointer; }
+.planning-button:hover:not(:disabled) { background: #eceee8; }
+.planning-button:disabled { cursor: not-allowed; opacity: .55; }
+.planning-button:focus-visible { outline: 2px solid #208062; outline-offset: 2px; }
+.planning-week-nav { margin: 0 var(--page-gutter, 38px); }
+.planning-week-label { margin: 0; font-size: .8rem; font-weight: 600; min-width: 220px; }
+.planning-table-wrapper { overflow-x: auto; border: 1px solid var(--line); margin: 0 var(--page-gutter, 38px) 24px; }
+.planning-table { width: 100%; border-collapse: collapse; font-size: .75rem; min-width: 850px; }
+.planning-table th, .planning-table td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.planning-table th:last-child, .planning-table td:last-child { border-right: 0; }
+.planning-table tr:last-child td, .planning-table tr:last-child th { border-bottom: 0; }
+.planning-table thead th { background: var(--paper); color: var(--muted); font-weight: 600; text-transform: capitalize; }
+.planning-table tbody th { min-width: 175px; font-weight: 600; }
+.planning-day-date, .planning-person-meta, .planning-person-pattern { display: block; color: var(--muted); font-size: .68rem; font-weight: 400; margin-top: 3px; }
+.planning-hours { display: block; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.planning-rest, .planning-unspecified { color: var(--muted); }
+.planning-today { background: #eceee8; }
+.planning-table thead th.planning-today { background: #eceee8; color: #208062; }
+.planning-status { color: var(--muted); margin: 0 var(--page-gutter, 38px); }
+.planning-error { border-left: 3px solid var(--ink); color: var(--ink); padding: 10px 14px; margin: 0 var(--page-gutter, 38px); }
+.planning-error p { margin: 0 0 10px; }
+.planning-empty { padding: 24px; border: 1px solid var(--line); text-align: center; color: var(--muted); margin: 0 var(--page-gutter, 38px); }
+@media (max-width: 700px) { .planning-week-label { width: 100%; order: -1; } }

@@ -39,9 +39,11 @@ les autres emplacements et les graisses sont prévus pour une prochaine étape.
 
 Les données sont conservées dans PostgreSQL, dans le volume Docker `data`.
 L’ordre visuel des bidons est enregistré dans `stock_oils.display_order` et partagé
-entre les utilisateurs. Glisser un bidon sur un autre échange leurs places ;
-le bouton **Réorganiser** permet aussi de choisir les deux bidons au toucher ou
-au clavier. Cette action nécessite le droit d’édition des huiles. Les nouveaux
+entre les utilisateurs. Pendant le glisser-déposer, les autres bidons se décalent
+avec une courte animation pour prévisualiser l’emplacement. L’ordre est enregistré
+au lâcher ; un déplacement annulé rétablit la disposition initiale.
+Au clavier, Alt + flèche gauche ou droite déplace un bidon d’une place.
+Cette action nécessite le droit d’édition des huiles. Les nouveaux
 bidons sont ajoutés à la fin.
 **Supprimer le bidon**, dans sa fiche, demande une confirmation et le retire du
 stock actif. Sa date de suppression est enregistrée dans `stock_oils.deleted_at` ;
@@ -75,9 +77,12 @@ respectivement le formulaire et le plan de placement.
 
 **Ajouter un équipement** crée une nouvelle fiche. Le dessin des fours de fusion
 regroupe deux fours à induction cylindriques en vue isométrique, leurs couvercles
-d’aspiration et les vérins de basculement fixés aux fours. Six pancartes ouvrent
+d’aspiration et les vérins de basculement fixés aux fours. Le VIP et
+le transformateur 20 kV sont représentés à leur droite, avec leur propre fiche.
+Dix pancartes ouvrent
 les fiches de maintenance correspondantes ; le four 1 est à droite et le four 2
-à gauche. Ces pancartes partagent leur présentation avec le tapis, qui conserve ses fiches
+à gauche. Chaque châssis (socle, colonnes et axes) possède sa fiche, distincte de
+la bobine. Ces pancartes partagent leur présentation avec le tapis, qui conserve ses fiches
 et son dessin existants. Les autres dessins servent de premiers repères du parc.
 
 Les types, zones et positions sont conservés dans PostgreSQL dans la table
@@ -87,6 +92,59 @@ ajoute les installations manquantes et conserve les fiches et positions existant
 La nouvelle table est créée au démarrage de l’API par le mécanisme actuel du projet.
 
 Tests du catalogue, depuis `backend` : `python -m pytest tests/test_equipment.py -q`.
+
+## Arborescence et interventions
+
+La vue **Arborescence** des équipements permet d’ajouter des composants, les
+renommer et choisir leur parent. Elle utilise les identifiants existants dans
+`maintenance_equipment_components` : les fiches de maintenance et les dessins
+restent liés aux mêmes éléments. Les composants connus du tapis et des fours
+sont ajoutés lorsqu’ils manquent, sans remplacer les observations ni les niveaux
+de vie enregistrés. Les deux fours de fusion regroupent leurs composants sous
+**Four 1** et **Four 2**. Les composants non représentés sur le dessin restent
+accessibles dans l’arborescence et dans les ordres de travail.
+
+La rubrique **Interventions** permet de créer et modifier manuellement des
+ordres de travail, référencés `OT-000001`, avec :
+
+- un titre et une description ;
+- une machine entière, un composant de son arborescence, ou aucune cible pour
+  une intervention générale ;
+- une ou plusieurs personnes de l’équipe maintenance, ou aucune affectation ;
+- une catégorie : correctif, préventif, amélioration, contrôle réglementaire ou autre ;
+- une priorité entière saisie manuellement. Les anciens libellés sont affichés
+  comme 1 (urgente), 2 (haute), 3 (normale) ou 4 (basse) ;
+- un état : à faire, planifié, en cours, en attente, terminé ou annulé ;
+- une date de création, initialisée au jour de création en France et modifiable.
+
+L’horodatage d’enregistrement et celui de dernière modification sont conservés séparément.
+Un OT peut être annulé plutôt que supprimé. Une modification concurrente est
+signalée avant d’écraser le travail d’une autre personne. La liste propose une
+recherche, des filtres et une pagination serveur par lots de 20 OT.
+
+Dans **Planning équipes → Gérer les équipes**, les utilisateurs avec le droit
+d’édition du planning peuvent ajouter, modifier ou désactiver des personnes.
+Chaque fiche contient le poste, le nom d’équipe en texte libre, le rythme
+(3 × 8 ou journée), ainsi que les jours de travail et leurs horaires habituels.
+Un poste peut se terminer le lendemain. Le planning affiche une semaine type
+d’après ces fiches.
+
+Le répertoire est partagé avec les affectations des OT et distinct des comptes
+de connexion. Une personne désactivée reste visible sur ses anciennes
+affectations. Elle disparaît du planning et des choix pour les nouveaux OT.
+
+Les données sont conservées dans PostgreSQL dans `work_orders`,
+`maintenance_team_members`, `maintenance_team_member_profiles` et
+`work_order_assignees`. Ces tables sont créées au démarrage de l’API.
+Les routes `/api/work-orders` utilisent le droit **Interventions**,
+et les routes `/api/planning/team` celui de **Planning équipes**.
+Les accès en lecture ou édition sont configurables dans **Utilisateurs**.
+La consultation des choix d’équipement depuis cette rubrique ne donne pas
+accès aux autres fiches de maintenance. Les droits des comptes existants
+restent inchangés.
+
+Tests des ordres de travail : `python -m pytest tests/test_api.py tests/test_work_orders.py -q`
+depuis `backend`, sur une base temporaire distincte des données réelles.
 
 ## Utilisateurs et droits d’accès
 
@@ -130,9 +188,8 @@ cookie HTTPS, `AUTH_ALLOWED_ORIGINS` pour ajouter des origines autorisées (sép
 par des virgules), et `AUTH_BOOTSTRAP_FILE` pour choisir le fichier privé des
 identifiants initiaux. Le téléchargement du classeur de planning est proposé par
 `GET /api/planning/workbook`, soumis au droit de lecture du planning ;
-`PLANNING_WORKBOOK_URL` permet de configurer sa source. La page Planning conserve
-pour l’instant son affichage de démonstration ; aucun classeur n’est téléchargé
-avant la connexion.
+`PLANNING_WORKBOOK_URL` permet de configurer sa source. La page Planning affiche
+les horaires habituels des personnes du répertoire de maintenance.
 
 Tests des accès et des comptes : `python -m pytest tests/test_auth.py -q`
 depuis `backend`. Ils utilisent une base temporaire et ne changent pas les

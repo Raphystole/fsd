@@ -30,6 +30,10 @@ export const fusionComponents = [
   { code: 'extraction-2', name: 'Couvercle Four 2' },
   { code: 'lift-1', name: 'Vérins de levage Four 1' },
   { code: 'lift-2', name: 'Vérins de levage Four 2' },
+  { code: 'frame-1', name: 'Châssis Four 1' },
+  { code: 'frame-2', name: 'Châssis Four 2' },
+  { code: 'vip', name: 'VIP' },
+  { code: 'transformer-20kv', name: 'Transformateur 20 kV' },
 ]
 
 export function equipmentCondition(life) {
@@ -42,7 +46,7 @@ export function kindLabel(kind) {
 }
 
 export function equipmentDescription(equipment) {
-  if (equipment.kind === 'fusion') return 'Deux fours à induction cylindriques avec capots d’aspiration et vérins de basculement.'
+  if (equipment.kind === 'fusion') return 'Deux fours à induction, leurs châssis et aspirations, avec un VIP et un transformateur 20 kV.'
   if (equipment.code === '1SB105') return 'Bande, tambours, rouleaux et motoréducteur.'
   return equipment.zone || kindLabel(equipment.kind)
 }

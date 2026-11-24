@@ -17,5 +17,5 @@ export function canOpenPage(user, page) {
 }
 
 export function firstAllowedPage(user) {
-  return ['dashboard', 'planning', 'equipment', 'stocks'].find(page => canOpenPage(user, page)) || 'account'
+  return ['dashboard', 'planning', 'equipment', 'stocks', 'workorders'].find(page => canOpenPage(user, page)) || 'account'
 }

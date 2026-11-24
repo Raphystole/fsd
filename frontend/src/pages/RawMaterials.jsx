@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Layers3, Package, Plus, Ruler, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../auth/api'
+import MaterialIcon from '../components/MaterialIcon'
 
 const categories = [
   { id: 'toles', name: 'Tôles', detail: 'Tôles et plaques', icon: Layers3 },
@@ -49,6 +50,8 @@ export default function RawMaterials({ onSelectedItemChange }) {
   useEffect(() => { load() }, [load])
 
   const selectedItem = items.find(item => item.id === selectedId)
+  const previousQuantity = form?.item ? Number(form.item.quantity) : null
+  const hasFractionalQuantity = previousQuantity !== null && !Number.isInteger(previousQuantity)
   const visibleItems = useMemo(() => {
     const query = search.toLocaleLowerCase('fr')
     return items.filter(item => `${item.name} ${item.reference} ${item.specification} ${item.location} ${item.category}`.toLocaleLowerCase('fr').includes(query))
@@ -67,6 +70,7 @@ export default function RawMaterials({ onSelectedItemChange }) {
     event.preventDefault()
     if (!canWrite || saving || !form) return
     const fields = Object.fromEntries(new FormData(event.currentTarget))
+    fields.quantity = Number(fields.quantity)
     setSaving(true)
     setError('')
     try {
@@ -95,14 +99,30 @@ export default function RawMaterials({ onSelectedItemChange }) {
           return <section className="raw-material-column" key={category.id} aria-labelledby={`raw-material-${category.id}`}>
             <header><div className="raw-material-column-title"><Icon size={17} strokeWidth={1.7} /><div><h2 id={`raw-material-${category.id}`}>{category.name}</h2><span>{category.detail}</span></div></div>{canWrite && <button className="icon-button" disabled={saving} aria-label={`Ajouter dans ${category.name}`} onClick={() => openCreate(category.id)}><Plus size={17} /></button>}</header>
             <div className="raw-material-column-count">{categoryItems.length} article{categoryItems.length === 1 ? '' : 's'}</div>
-            {loading ? <p className="raw-material-empty">Chargement du stock…</p> : categoryItems.length ? <ul>{categoryItems.map(item => <li key={item.id}><button type="button" className={`raw-material-item ${selectedId === item.id ? 'selected' : ''}`} aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setForm(null); setError('') }}><span className="raw-material-item-name">{item.name}</span><strong>{number(item.quantity)} <small>{item.unit}</small></strong><span className="raw-material-item-meta">{[item.specification, item.location].filter(Boolean).join(' · ') || item.reference || 'Détails à renseigner'}</span></button></li>)}</ul> : <div className="raw-material-empty"><span>{search ? 'Aucun résultat' : 'Aucun article suivi'}</span>{canWrite && !search && <button className="text-button" onClick={() => openCreate(category.id)}>Ajouter dans cette catégorie</button>}</div>}
+            {loading ? <p className="raw-material-empty">Chargement du stock…</p> : categoryItems.length ? (
+              <ul>{categoryItems.map(item => <li key={item.id}>
+                <button type="button" className={`raw-material-item ${selectedId === item.id ? 'selected' : ''}`}
+                  aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setForm(null); setError('') }}>
+                  <MaterialIcon item={item} />
+                  <span className="raw-material-item-name">{item.name}</span>
+                  <strong>{number(item.quantity)}</strong>
+                  <span className="raw-material-item-meta">{[item.specification, item.location].filter(Boolean).join(' · ') || item.reference || 'Détails à renseigner'}</span>
+                </button>
+              </li>)}</ul>
+            ) : <div className="raw-material-empty"><span>{search ? 'Aucun résultat' : 'Aucun article suivi'}</span>{canWrite && !search && <button className="text-button" onClick={() => openCreate(category.id)}>Ajouter dans cette catégorie</button>}</div>}
           </section>
         })}
       </div>
 
       <aside className={`oil-side-panel raw-material-side-panel ${selectedItem || form ? 'is-open' : ''}`} aria-label="Détail des matières premières">
         {selectedItem && !form && <section className="raw-material-detail"><div className="stock-section-title"><div><span className="section-kicker">ARTICLE SÉLECTIONNÉ</span><h2>{selectedItem.name}</h2></div><button className="icon-button" disabled={saving} aria-label="Fermer les détails de l’article" onClick={() => setSelectedId(null)}><X size={18} /></button></div>
-          <dl><div><dt>Catégorie</dt><dd>{categories.find(category => category.id === selectedItem.category)?.name}</dd></div><div><dt>Stock disponible</dt><dd>{number(selectedItem.quantity)} {selectedItem.unit}</dd></div>{selectedItem.reference && <div><dt>Référence</dt><dd>{selectedItem.reference}</dd></div>}{selectedItem.specification && <div><dt>Dimensions / précision</dt><dd>{selectedItem.specification}</dd></div>}{selectedItem.location && <div><dt>Emplacement</dt><dd>{selectedItem.location}</dd></div>}</dl>
+          <dl>
+            <div><dt>Catégorie</dt><dd>{categories.find(category => category.id === selectedItem.category)?.name}</dd></div>
+            <div><dt>Stock disponible</dt><dd>{number(selectedItem.quantity)}</dd></div>
+            {selectedItem.specification && <div><dt>Dimensions / précision</dt><dd>{selectedItem.specification}</dd></div>}
+            {selectedItem.reference && <div><dt>Référence</dt><dd>{selectedItem.reference}</dd></div>}
+            {selectedItem.location && <div><dt>Emplacement</dt><dd>{selectedItem.location}</dd></div>}
+          </dl>
           {canWrite ? <button className="outline-button" disabled={saving} onClick={() => { if (canWrite) setForm({ mode: 'edit', item: selectedItem }) }}>Modifier l’article</button> : <p className="stock-form-help">Lecture seule</p>}
         </section>}
 
@@ -110,11 +130,17 @@ export default function RawMaterials({ onSelectedItemChange }) {
           <form key={`${form.mode}-${form.item?.id ?? form.category}`} onSubmit={save}><fieldset disabled={saving}>
             <label>Catégorie<select className="form-control" name="category" required defaultValue={form.item?.category ?? form.category ?? ''}><option value="" disabled>Choisir une catégorie</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
             <label>Désignation<input className="form-control" name="name" defaultValue={form.item?.name ?? ''} maxLength={150} required placeholder="Ex. Tôle acier 10 mm" /></label>
-            <label>Quantité disponible<input className="form-control" name="quantity" type="number" min="0" max="999999999" step="0.001" defaultValue={form.item?.quantity ?? ''} required /></label>
-            <label>Unité<input className="form-control" name="unit" defaultValue={form.item?.unit ?? 'pièce'} maxLength={30} required placeholder="pièce, m, kg…" /></label>
-            <label>Référence<input className="form-control" name="reference" defaultValue={form.item?.reference ?? ''} maxLength={150} /></label>
+            <label>Quantité disponible
+              <input className="form-control" name="quantity" inputMode="numeric" pattern="[0-9]+" maxLength={9}
+                title="Saisissez un nombre entier." defaultValue={hasFractionalQuantity ? '' : previousQuantity ?? ''}
+                aria-describedby={hasFractionalQuantity ? 'raw-material-legacy-quantity' : undefined} required />
+            </label>
             <label>Dimensions / précision<input className="form-control" name="specification" defaultValue={form.item?.specification ?? ''} maxLength={200} placeholder="Ex. 2000 × 1000 × 10 mm" /></label>
-            <label>Emplacement<input className="form-control" name="location" defaultValue={form.item?.location ?? ''} maxLength={150} placeholder="Ex. parc extérieur, travée 2" /></label>
+            {hasFractionalQuantity && <p className="stock-form-help" id="raw-material-legacy-quantity">
+              Quantité enregistrée : {number(previousQuantity)}. Saisissez la quantité entière à conserver.
+            </p>}
+            <label className="raw-material-wide">Référence<input className="form-control" name="reference" defaultValue={form.item?.reference ?? ''} maxLength={150} /></label>
+            <label className="raw-material-wide">Emplacement<input className="form-control" name="location" defaultValue={form.item?.location ?? ''} maxLength={150} placeholder="Ex. parc extérieur, travée 2" /></label>
             <div className="stock-form-actions"><button className="primary-cta" type="submit">{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button className="text-button" type="button" onClick={() => setForm(null)}>Annuler</button></div>
           </fieldset></form>
         </section>}

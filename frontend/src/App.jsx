@@ -12,6 +12,7 @@ import Header from "./components/Header"
 import Planning from "./pages/Planning"
 import Equipments from './pages/Equipments'
 import Stocks from './pages/Stocks'
+import Interventions from './pages/Interventions'
 import UsersManagement from './pages/Users'
 import Login, { Account, PasswordChange } from './pages/Login'
 import AuthProvider from './auth/AuthProvider'
@@ -98,6 +99,8 @@ function AuthenticatedApp() {
         return <Equipments />
       case 'stocks':
         return <Stocks />
+      case 'workorders':
+        return <Interventions />
       case 'planning':
         return <Planning />
       case 'users':

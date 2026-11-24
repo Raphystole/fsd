@@ -60,7 +60,8 @@ class RawMaterial(Base):
     reference: Mapped[str] = mapped_column(String(150))
     specification: Mapped[str] = mapped_column(String(200))
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3))
-    unit: Mapped[str] = mapped_column(String(30))
+    # Conserve la colonne pour les anciens articles.
+    unit: Mapped[str] = mapped_column(String(30), default="")
     location: Mapped[str] = mapped_column(String(150))
 
 
@@ -128,11 +129,10 @@ class RawMaterialFields(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     reference: str = Field(default="", max_length=150)
     specification: str = Field(default="", max_length=200)
-    quantity: Decimal = Field(ge=0, le=999999999, decimal_places=3)
-    unit: str = Field(min_length=1, max_length=30, default="pièce")
+    quantity: int = Field(ge=0, le=999999999)
     location: str = Field(default="", max_length=150)
 
-    @field_validator("name", "unit")
+    @field_validator("name")
     @classmethod
     def clean_required_text(cls, value):
         if not value.strip():
@@ -143,6 +143,8 @@ class RawMaterialFields(BaseModel):
 class RawMaterialRead(RawMaterialFields):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    # Les quantités historiques peuvent être décimales.
+    quantity: Decimal
 
 
 router = APIRouter(prefix="/api/stocks", tags=["Stocks"])

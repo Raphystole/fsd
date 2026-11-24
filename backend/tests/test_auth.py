@@ -82,7 +82,9 @@ def test_bootstrap_profiles_password_hash_and_idempotence(auth_env):
         maintenance = next(user for user in users if user.email == MAINTENANCE)
         assert maintenance.nickname == "Maintenance"
         assert maintenance.role == "Service Maintenance" and not maintenance.is_admin
-        assert all(mode == ("write" if key.startswith("stocks.") else "none") for key, mode in maintenance.permissions.items())
+        stock_write = {"stocks.maintenance", "stocks.kardex", "stocks.lubricants", "stocks.outdoor"}
+        assert {key for key, mode in maintenance.permissions.items() if mode == "write"} == stock_write
+        assert maintenance.permissions["stocks.spare_parts_issue"] == "none"
         admin.first_name = "Prénom modifié"
         db.commit()
         bootstrap_users(db)
@@ -103,7 +105,7 @@ def test_login_missing_auth_and_forced_password_change(auth_env):
     assert "samesite=lax" in response.headers["set-cookie"].lower()
     assert response.headers["cache-control"] == "no-store"
     assert client.get("/api/auth/me").status_code == 200
-    assert len(client.get("/api/auth/resources").json()) == 9
+    assert {item["key"] for item in client.get("/api/auth/resources").json()} == RESOURCE_KEYS
     for path in ("/api/users", "/api/equipments", "/api/stocks/oils"):
         blocked = client.get(path)
         assert blocked.status_code == 403

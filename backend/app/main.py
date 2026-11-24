@@ -14,6 +14,10 @@ from .models import DemandeAchat, HistoriqueStatut
 from .schemas import DemandeCreate, DemandeRead, HistoriqueRead, StatutChange
 from .stocks import router as stocks_router, migrate_oil_capacity
 from .equipment import router as equipment_router
+from .equipment_structure import ensure_equipment_structure, router as equipment_structure_router
+from .work_orders import router as work_orders_router
+from .spare_parts import orders_router as order_parts_router, stocks_router as spare_parts_router
+from .planning_team import router as planning_team_router
 from .auth import bootstrap_users, require_permission, router as auth_router
 
 
@@ -24,17 +28,23 @@ async def lifespan(app: FastAPI):
     migrate_oil_capacity(engine)
     with SessionLocal() as db:
         bootstrap_users(db)
+        ensure_equipment_structure(db)
     yield
 
 
 app = FastAPI(
-    title="FSD Maintenance — API Achats",
-    description="API locale pour les demandes d'achat de maintenance.",
+    title="FSD Maintenance — API",
+    description="Équipements, stocks, interventions et gestion de la maintenance.",
     version="1.0.0",
     lifespan=lifespan,
 )
 app.include_router(stocks_router)
 app.include_router(equipment_router)
+app.include_router(equipment_structure_router)
+app.include_router(spare_parts_router)
+app.include_router(order_parts_router)
+app.include_router(work_orders_router)
+app.include_router(planning_team_router)
 app.include_router(auth_router)
 
 

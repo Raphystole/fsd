@@ -14,7 +14,7 @@ const palette = {
 }
 
 const names = {
-  fusion: 'Deux fours de fusion à induction alignés avec capots d’aspiration et vérins de basculement',
+  fusion: 'Deux fours de fusion, leurs châssis et aspirations, un VIP et un transformateur 20 kV',
   disa: 'Ligne de moulage DISA',
   knockout: 'Décocheuse avec grille',
   shotblast: 'Grenailleuse en cabine',
@@ -152,7 +152,7 @@ export default function EquipmentIllustration({ kind, equipmentCode, detailed = 
     case 'mixer': drawing = <Mixer/>; break
     default: drawing = <GenericMachine/>
   }
-  return <svg viewBox={kind === 'fusion' ? '220 0 560 620' : '0 0 480 300'} role="img" aria-label={names[kind] ?? names.sk60} {...props}>
+  return <svg viewBox={kind === 'fusion' ? '230 160 920 590' : '0 0 480 300'} role="img" aria-label={names[kind] ?? names.sk60} {...props}>
     <g stroke={palette.line} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">{drawing}</g>
   </svg>
 }

@@ -1,0 +1,130 @@
+.searchable-select-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.searchable-select-field > small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.searchable-select {
+  position: relative;
+  min-width: 0;
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+.searchable-select .searchable-select-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding-right: 40px;
+}
+
+.searchable-select-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted, #6f716f);
+  cursor: pointer;
+}
+
+.searchable-select-toggle:hover {
+  color: var(--ink, #111);
+}
+
+.searchable-select-toggle:focus-visible {
+  outline: 2px solid #208062;
+  outline-offset: -4px;
+}
+
+.searchable-select-toggle:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.searchable-select-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  min-width: 0;
+  border: 1px solid var(--line, #d7d8d3);
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--paper, #f5f5f2);
+  color: var(--ink, #111);
+  font-size: .75rem;
+}
+
+.searchable-select-options {
+  max-height: 235px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.searchable-select-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  color: var(--ink, #111);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.searchable-select-option:hover,
+.searchable-select-option.is-active {
+  background: #eceee8;
+}
+
+.searchable-select-option[aria-selected="true"] {
+  font-weight: 500;
+}
+
+.searchable-select-option > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #208062;
+}
+
+.searchable-select-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.searchable-select-empty {
+  margin: 0;
+  padding: 12px 10px;
+  color: var(--muted, #6f716f);
+  font-size: .75rem;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

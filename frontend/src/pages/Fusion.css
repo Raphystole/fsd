@@ -2,6 +2,9 @@
 .fusion-stage { padding: 8px; }
 .fusion-stage > svg { max-width: 1120px; }
 .fusion-sketch path, .fusion-sketch polygon, .fusion-sketch polyline, .fusion-sketch ellipse, .fusion-sketch circle { vector-effect: non-scaling-stroke; }
+.fusion-sketch .fusion-part.is-highlighted { filter: brightness(1.25); }
+.fusion-sketch .fusion-part.selected.is-highlighted { filter: brightness(1.25) drop-shadow(0 0 2px #ff837380); }
+.fusion-sketch .fusion-part:focus-visible { filter: brightness(1.25) drop-shadow(0 0 3px var(--blue)); }
 .fusion-form-fields { display: grid; gap: 16px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .fusion-form-fields .text-button { justify-self: start; }
 .fusion-footer .text-button { font-size: .68rem; }

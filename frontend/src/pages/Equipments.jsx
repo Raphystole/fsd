@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, LayoutGrid, Map, MapPin, Plus, Search, Wrench, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, GitBranch, LayoutGrid, Map, MapPin, Plus, Search, Wrench, X } from 'lucide-react'
 import Conveyor from './Conveyor'
 import Fusion from './Fusion'
+import EquipmentTree from './EquipmentTree'
 import EquipmentIllustration, { EquipmentPlanSymbol } from '../components/EquipmentIllustration'
 import EquipmentActions from '../components/EquipmentActions'
 import EquipmentDialog from '../components/EquipmentDialog'
@@ -224,16 +225,16 @@ export default function Equipments() {
   else if (opened?.kind === 'fusion') content = <Fusion key={opened.code} equipment={opened} onBack={back} onChange={updateEquipment} {...sheetActions}/>
   else if (opened) content = <MachineDetail key={opened.code} equipment={opened} onBack={back} onChange={updateEquipment} {...sheetActions}/>
   else content = <div className="page page-frame equipment-catalog-page">
-    <header className="equipment-catalog-heading"><div className="eyebrow"><span>ÉQUIPEMENTS</span></div><div className="equipment-title-row"><div className="hero-copy"><h1>Équipements</h1></div><div className="equipment-view-switch" role="group" aria-label="Affichage des équipements"><button aria-pressed={view === 'plan'} onClick={() => setView('plan')}><Map size={15}/>Vue usine</button><button aria-pressed={view === 'grid'} onClick={() => { setView('grid'); setPositioning(null) }}><LayoutGrid size={15}/>Vue grille</button></div></div></header>
+    <header className="equipment-catalog-heading"><div className="eyebrow"><span>ÉQUIPEMENTS</span></div><div className="equipment-title-row"><div className="hero-copy"><h1>Équipements</h1></div><div className="equipment-view-switch" role="group" aria-label="Affichage des équipements"><button aria-pressed={view === 'plan'} onClick={() => setView('plan')}><Map size={15}/>Vue usine</button><button aria-pressed={view === 'grid'} onClick={() => { setView('grid'); setPositioning(null) }}><LayoutGrid size={15}/>Vue grille</button><button aria-pressed={view === 'tree'} onClick={() => { setView('tree'); setPositioning(null) }}><GitBranch size={15}/>Arborescence</button></div></div></header>
     <div className="equipment-catalog-toolbar"><span className="equipment-count">{loading ? 'Chargement…' : `${items.length} équipement${items.length === 1 ? '' : 's'}`}</span><label className="equipment-search"><Search size={16}/><input className="form-control" type="search" aria-label="Rechercher un équipement" placeholder="Machine, tapis, repère, atelier…" value={search} onChange={event => setSearch(event.target.value)}/></label>{canWrite && <button className="primary-cta equipment-add" disabled={loading || saving || !apiReady} onClick={() => openEditor(null)}><Plus size={16}/>Ajouter un équipement</button>}</div>
     {error && <div className="equipment-error equipment-catalog-notice" role="alert">{error}<button className="text-button" disabled={loading || saving} onClick={load}>Réessayer</button></div>}
     {message && <p className="equipment-message equipment-catalog-notice" role="status">{message}</p>}
     <div className="equipment-workspace"><div className="equipment-workspace-main">
       {loading && !items.length ? <div className="equipment-loading" role="status">Chargement du parc équipements…</div> : <>
-        {view === 'plan' ? <><FactoryPlan items={visible} selected={null} positioning={null} onSelect={openSheet}/>{unplaced.length > 0 && <section className="equipment-unplaced"><span className="section-kicker">À POSITIONNER SUR LE PLAN</span><div>{unplaced.map(item => <button className="outline-button" key={item.code} onClick={() => openSheet(item.code)}><MapPin size={15}/>{item.name}</button>)}</div></section>}</> : <div className="equipment-grid">{visible.map(item => <button className="equipment-card" key={item.code} onClick={() => openSheet(item.code)} aria-label={`Ouvrir la fiche de ${item.name}`}>
+        {view === 'tree' ? <EquipmentTree canEdit={canWrite && apiReady} onOpenEquipment={openSheet} search={search}/> : view === 'plan' ? <><FactoryPlan items={visible} selected={null} positioning={null} onSelect={openSheet}/>{unplaced.length > 0 && <section className="equipment-unplaced"><span className="section-kicker">À POSITIONNER SUR LE PLAN</span><div>{unplaced.map(item => <button className="outline-button" key={item.code} onClick={() => openSheet(item.code)}><MapPin size={15}/>{item.name}</button>)}</div></section>}</> : <div className="equipment-grid">{visible.map(item => <button className="equipment-card" key={item.code} onClick={() => openSheet(item.code)} aria-label={`Ouvrir la fiche de ${item.name}`}>
           <span className="equipment-card-code">{item.code}<ArrowUpRight size={16}/></span><EquipmentIllustration kind={item.kind} equipmentCode={item.code}/><span className="equipment-card-name">{item.name}</span><span className="equipment-card-zone">{item.zone || kindLabel(item.kind)}</span>{item.kind === 'fusion' && <span className="equipment-card-note">2 fours à induction · basculement hydraulique</span>}
         </button>)}</div>}
-        {!visible.length && <p className="equipment-no-results">Aucun équipement ne correspond à votre recherche.</p>}
+        {view !== 'tree' && !visible.length && <p className="equipment-no-results">Aucun équipement ne correspond à votre recherche.</p>}
       </>}
     </div></div>
   </div>

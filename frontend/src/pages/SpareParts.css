@@ -1,0 +1,76 @@
+.spare-catalog {
+  margin-inline: var(--page-gutter, 38px);
+  font-size: .75rem;
+}
+
+.spare-catalog tbody th {
+  background: transparent;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.spare-catalog tbody th small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.spare-stock-balances,
+.ot-spare-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.spare-stock-balances li + li {
+  margin-top: 4px;
+}
+
+.ot-spare-parts {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: .75rem;
+}
+
+.ot-spare-parts h4 { margin: 0 0 12px; }
+
+.ot-spare-lines li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.ot-spare-lines p {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.ot-spare-lines .spare-shortage { color: #9b4129; }
+
+.ot-spare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.ot-spare-actions .ot-button { min-height: 34px; }
+
+.ot-spare-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ot-spare-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.ot-spare-parts .ot-message { margin-top: 10px; }

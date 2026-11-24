@@ -1,218 +1,160 @@
-import { useMemo, useState } from 'react'
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Gauge,
-  ShieldCheck,
-  Users,
-} from 'lucide-react'
-import '../App.css'
-import { useAuth } from '../auth/AuthContext'
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import { apiError, apiFetch } from '../auth/api';
+import PlanningTeamDialog from './PlanningTeamDialog';
+import '../App.css';
+import './Planning.css';
 
-const getWeek = (offset = 0) => {
-    const today = new Date()
-    const day = today.getDay()
-    const diffToMonday = day === 0 ? -6 : 1 - day
-  
-    const monday = new Date(today)
-    monday.setDate(today.getDate() + diffToMonday + offset * 7)
-  
-    return Array.from({ length: 7 }, (_, index) => {
-      const currentDay = new Date(monday)
-      currentDay.setDate(monday.getDate() + index)
-  
-      return {
-        today : today,
-        date: currentDay,
-        weekday: currentDay
-          .toLocaleDateString('fr-FR', { weekday: 'short' })
-          .replace('.', '')
-          .toUpperCase(),
-        dateNumber: currentDay
-          .getDate()
-          .toString()
-          .padStart(2, '0'),
-        dateSmall: currentDay
-          .toLocaleDateString('fr-FR', {
-            day: '2-digit',
-            month: 'short',
-            })
-          .replace('.', '')
-          .toUpperCase()
+function parisToday() {
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric',
+  }).formatToParts(new Date());
+  const value = type => Number(parts.find(part => part.type === type)?.value);
+  return new Date(value('year'), value('month') - 1, value('day'), 12);
+}
+
+function weekMonday(date) {
+  const monday = new Date(date);
+  monday.setHours(12, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function personName(person) {
+  return person.display_name || [person.first_name, person.last_name].filter(Boolean).join(' ');
+}
+
+function DefaultHours({ person, day }) {
+  const schedule = Array.isArray(person.default_schedule) ? person.default_schedule : [];
+  const entry = schedule.find(item => Number(item.day) === day);
+  if (entry?.start && entry?.end) {
+    const overnight = entry.end < entry.start;
+    const label = `${entry.start} – ${entry.end}${overnight ? ', fin le lendemain' : ''}`;
+    return <span className="planning-hours" aria-label={label} title={overnight ? 'Fin le lendemain (+1 j)' : undefined}>
+      {entry.start} – {entry.end}{overnight ? ' +1 j' : ''}
+    </span>;
+  }
+  if (entry) return <span className="planning-unspecified">À préciser</span>;
+  return <span className="planning-rest">{schedule.length > 0 ? 'Repos' : '—'}</span>;
+}
+
+export default function Planning() {
+  const { can } = useAuth();
+  const canEdit = can('planning', 'write');
+  const [people, setPeople] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [monday, setMonday] = useState(() => weekMonday(parisToday()));
+
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const response = await apiFetch('/api/planning/team');
+        if (!response.ok) throw new Error(await apiError(response, 'Impossible de charger le répertoire des équipes.'));
+        const data = await response.json();
+        if (active) setPeople(data);
+      } catch (exception) {
+        if (active) setError(exception.message || 'Impossible de charger le répertoire des équipes.');
+      } finally {
+        if (active) setLoading(false);
       }
-    })
+    })();
+    return () => { active = false; };
+  }, [loadAttempt]);
+
+  const activePeople = useMemo(() => people.filter(person => person.is_active).sort((first, second) => {
+    const firstKey = [first.last_name, first.first_name, first.display_name].filter(Boolean).join(' ');
+    const secondKey = [second.last_name, second.first_name, second.display_name].filter(Boolean).join(' ');
+    return firstKey.localeCompare(secondKey, 'fr');
+  }), [people]);
+
+  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(monday);
+    day.setDate(day.getDate() + index);
+    return day;
+  }), [monday]);
+  const todayKey = dateKey(parisToday());
+  const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+  const weekLabel = `${shortDate.format(days[0])} – ${shortDate.format(days[6])} ${days[6].getFullYear()}`;
+
+  function moveWeek(direction) {
+    setMonday(previous => {
+      const next = new Date(previous);
+      next.setDate(next.getDate() + direction * 7);
+      return next;
+    });
   }
 
-//const days = getCurrentWeek(weekOffset)
+  function upsert(saved) {
+    setPeople(previous => {
+      const exists = previous.some(person => person.id === saved.id);
+      return exists ? previous.map(person => person.id === saved.id ? saved : person) : [...previous, saved];
+    });
+  }
 
-/*
-const days = [
-  { weekday: 'LUN', date: '21' },
-  { weekday: 'MAR', date: '22' },
-  { weekday: 'MER', date: '23' },
-  { weekday: 'JEU', date: '24' },
-  { weekday: 'VEN', date: '25' },
-  { weekday: 'SAM', date: '26' },
-  { weekday: 'DIM', date: '27' },
-]
-  */
-
-const teams = [
-  { id: 'a', name: 'Équipe A', lead: 'M. Laurent', people: 6, color: '#146ef5' },
-  { id: 'b', name: 'Équipe B', lead: 'S. Costa', people: 5, color: '#ff5b2e' },
-  { id: 'c', name: 'Équipe C', lead: 'N. Diallo', people: 6, color: '#8d5cf6' },
-  { id: 'vsd', name: 'Équipe VSD', lead: 'A. Martin', people: 4, color: '#0a9f74' },
-]
-
-const shifts = {
-  a: [
-    { label: 'Matin', time: '05:00 — 13:00' }, { label: 'Matin', time: '05:00 — 13:00' },
-    { label: 'Matin', time: '05:00 — 13:00' }, { label: 'Matin', time: '05:00 — 13:00' },
-    { label: 'Matin', time: '05:00 — 13:00' }, null, null,
-  ],
-  b: [
-    { label: 'Après-midi', time: '13:00 — 21:00' }, { label: 'Après-midi', time: '13:00 — 21:00' },
-    { label: 'Après-midi', time: '13:00 — 21:00' }, { label: 'Après-midi', time: '13:00 — 21:00' },
-    { label: 'Après-midi', time: '13:00 — 21:00' }, null, null,
-  ],
-  c: [
-    { label: 'Nuit', time: '21:00 — 05:00' }, { label: 'Nuit', time: '21:00 — 05:00' },
-    { label: 'Nuit', time: '21:00 — 05:00' }, { label: 'Nuit', time: '21:00 — 05:00' },
-    { label: 'Nuit', time: '21:00 — 05:00' }, null, null,
-  ],
-  vsd: [null, null, null, null,
-    { label: 'VSD', time: '17:00 — 05:00' }, { label: 'VSD', time: '17:00 — 05:00' }, { label: 'VSD', time: '17:00 — 05:00' },
-  ],
-}
-
-const technicians = [
-  { id: 'a1', name: 'Marc Laurent', initials: 'ML', role: 'Chef d’équipe', teamId: 'a' },
-  { id: 'a2', name: 'Hugo Bernard', initials: 'HB', role: 'Électromécanicien', teamId: 'a' },
-  { id: 'a3', name: 'Léa Robert', initials: 'LR', role: 'Automaticienne', teamId: 'a' },
-  { id: 'a4', name: 'Thomas Petit', initials: 'TP', role: 'Mécanicien', teamId: 'a' },
-  { id: 'a5', name: 'Inès Roux', initials: 'IR', role: 'Technicienne méthodes', teamId: 'a' },
-  { id: 'a6', name: 'Julien Moreau', initials: 'JM', role: 'Électricien', teamId: 'a' },
-  { id: 'b1', name: 'Sarah Costa', initials: 'SC', role: 'Cheffe d’équipe', teamId: 'b' },
-  { id: 'b2', name: 'Karim Benali', initials: 'KB', role: 'Électromécanicien', teamId: 'b' },
-  { id: 'b3', name: 'Chloé Simon', initials: 'CS', role: 'Automaticienne', teamId: 'b' },
-  { id: 'b4', name: 'Lucas Michel', initials: 'LM', role: 'Mécanicien', teamId: 'b' },
-  { id: 'b5', name: 'Emma Fontaine', initials: 'EF', role: 'Électricienne', teamId: 'b' },
-  { id: 'c1', name: 'Nabil Diallo', initials: 'ND', role: 'Chef d’équipe', teamId: 'c' },
-  { id: 'c2', name: 'Pauline Leroy', initials: 'PL', role: 'Électromécanicienne', teamId: 'c' },
-  { id: 'c3', name: 'Antoine Garcia', initials: 'AG', role: 'Automaticien', teamId: 'c' },
-  { id: 'c4', name: 'Sofia Nguyen', initials: 'SN', role: 'Mécanicienne', teamId: 'c' },
-  { id: 'c5', name: 'Romain Dubois', initials: 'RD', role: 'Technicien méthodes', teamId: 'c' },
-  { id: 'c6', name: 'Camille Perrin', initials: 'CP', role: 'Électricienne', teamId: 'c' },
-  { id: 'v1', name: 'Alice Martin', initials: 'AM', role: 'Cheffe d’équipe', teamId: 'vsd' },
-  { id: 'v2', name: 'Mehdi El Amrani', initials: 'ME', role: 'Électromécanicien', teamId: 'vsd' },
-  { id: 'v3', name: 'Manon Lefèvre', initials: 'ML', role: 'Automaticienne', teamId: 'vsd' },
-  { id: 'v4', name: 'Baptiste Girard', initials: 'BG', role: 'Mécanicien', teamId: 'vsd' },
-]
-function Planning() {
-  const { can } = useAuth()
-    const [weekOffset, setWeekOffset] = useState(0)
-
-    const days = useMemo(() => {
-        return getWeek(weekOffset)
-    }, [weekOffset])
-
-  const [mode, setMode] = useState('Semaine')
-  const coverage = [
-    { start: 'Lun. 00:00', end: 'Lun. 13:00', count: 6, hours: 13 },
-    { start: 'Lun. 13:00', end: 'Lun. 21:00', count: 5, hours: 8, active: true },
-    { start: 'Lun. 21:00', end: 'Mar. 13:00', count: 6, hours: 16 },
-    { start: 'Mar. 13:00', end: 'Mar. 21:00', count: 5, hours: 8 },
-    { start: 'Mar. 21:00', end: 'Mer. 13:00', count: 6, hours: 16 },
-    { start: 'Mer. 13:00', end: 'Mer. 21:00', count: 5, hours: 8 },
-    { start: 'Mer. 21:00', end: 'Jeu. 13:00', count: 6, hours: 16 },
-    { start: 'Jeu. 13:00', end: 'Jeu. 21:00', count: 5, hours: 8 },
-    { start: 'Jeu. 21:00', end: 'Ven. 13:00', count: 6, hours: 16 },
-    { start: 'Ven. 13:00', end: 'Ven. 17:00', count: 5, hours: 4 },
-    { start: 'Ven. 17:00', end: 'Ven. 21:00', count: 9, hours: 4 },
-    { start: 'Ven. 21:00', end: 'Sam. 05:00', count: 10, hours: 8 },
-    { start: 'Sam. 05:00', end: 'Sam. 17:00', count: 0, hours: 12, gap: true },
-    { start: 'Sam. 17:00', end: 'Dim. 05:00', count: 4, hours: 12 },
-    { start: 'Dim. 05:00', end: 'Dim. 17:00', count: 0, hours: 12, gap: true },
-    { start: 'Dim. 17:00', end: 'Lun. 00:00', count: 4, hours: 7 },
-  ]
   return (
-    <div className="page planning-page">
-      <section>
-        <div className="eyebrow"><strong>ORGANISATION DES ÉQUIPES</strong></div>
-      </section>
-      <section className="planning-section">
-        <div className="planning-actions">
-          <div className="view-toggle" aria-label="Période affichée">
-            {['Jour', 'Semaine', 'Mois'].map(item => <button key={item} className={mode === item ? 'active' : ''} onClick={() => setMode(item)}>{item}</button>)}
-          </div>
-          <button className="outline-button" disabled={!can('planning', 'write')} title={!can('planning', 'write') ? 'Lecture seule' : undefined}>Gérer les équipes <ArrowUpRight size={17} /></button>
+    <section className="page page-frame planning-page" aria-labelledby="planning-title">
+      <header className="planning-header">
+        <div>
+          <p className="planning-eyebrow">Organisation des équipes</p>
+          <h1 id="planning-title">Planning des équipes</h1>
+          <p className="planning-description">Horaires par défaut</p>
         </div>
+        <button type="button" className="outline-button planning-button" disabled={!canEdit || loading || Boolean(error)}
+          onClick={() => setTeamOpen(true)}>Gérer les équipes</button>
+      </header>
 
-        <div className="schedule-toolbar">
-          <div className="week-nav">
-            <button aria-label="Semaine précédente" onClick={() => setWeekOffset(prev => prev - 1)}><ChevronLeft size={19} /></button>
-            <strong>{days[0].dateSmall} - {days.at(-1).dateSmall}</strong>
-            <button aria-label="Semaine suivante" onClick={() => setWeekOffset(prev => prev + 1)}><ChevronRight size={19} /></button></div>
-          <div className="legend"><span><i className="legend-dot morning" />Matin</span><span><i className="legend-dot afternoon" />Après-midi</span><span><i className="legend-dot night" />Nuit</span><span><i className="legend-dot vsd" />VSD</span></div>
-        </div>
+      <nav className="planning-week-nav" aria-label="Navigation par semaine">
+        <button type="button" className="planning-button" aria-label="Semaine précédente" onClick={() => moveWeek(-1)}>‹</button>
+        <h2 className="planning-week-label" aria-live="polite">{weekLabel}</h2>
+        <button type="button" className="planning-button" aria-label="Semaine suivante" onClick={() => moveWeek(1)}>›</button>
+        <button type="button" className="planning-button" onClick={() => setMonday(weekMonday(parisToday()))}>Cette semaine</button>
+      </nav>
 
-        <div className="scroll-hint"><span>21 personnes · semaine complète</span><span>Lundi → dimanche</span></div>
-        <div className="schedule-wrap" tabIndex="0" aria-label="Planning individuel de la semaine complète">
-          <div className="schedule-grid">
-            <div className="schedule-corner"><span>PERSONNES</span><small>Nom et équipe</small></div>
-            {days.map(
-                (day) =>
-                <div 
-                    className={`day-head ${day.today.toDateString() === day.date.toDateString() ? 'today' : ''}`}
-                    key={day.dateNumber}
-                >
-                    <span>{day.weekday}</span>
-                    <strong>{day.dateNumber}</strong>
-                    {day.today.toDateString() === day.date.toDateString() && <i>AUJ.</i>}
-                </div>
-            )}
-            <div className="coverage-label"><span>PRÉSENCE</span><small>Effectif continu · 168 h</small></div>
-            <div className="coverage-timeline" aria-label="Évolution continue de l’effectif sur la semaine">
-              {coverage.map(segment => (
-                <span
-                  className={`coverage-segment ${segment.active ? 'active' : ''} ${segment.gap ? 'gap' : ''}`}
-                  style={{ '--duration': segment.hours }}
-                  title={`${segment.start} — ${segment.end} : ${segment.count} personne${segment.count > 1 ? 's' : ''}`}
-                  aria-label={`${segment.start} à ${segment.end}, ${segment.count} personne${segment.count > 1 ? 's' : ''}`}
-                  key={`${segment.start}-${segment.end}`}
-                >
-                  <strong>{segment.count}</strong>
-                </span>
-              ))}
-            </div>
-            {technicians.map(person => {
-              const team = teams.find(item => item.id === person.teamId)
-              return (
-              <div className="schedule-row" key={person.id}>
-                <div className="person-cell">
-                  <span className="person-avatar" style={{ background: team.color }}>{person.initials}</span>
-                  <div><strong>{person.name}</strong><small>{person.role} · {team.name}</small></div>
-                </div>
-                {shifts[person.teamId].map((shift, index) => (
-                  <div className={`shift-cell ${index > 4 ? 'weekend' : ''}`} key={index}>
-                    {shift ? <button className={`shift-pill ${person.teamId}`}><strong>{shift.label}</strong><span>{shift.time}</span></button> : <span className="rest">REPOS</span>}
-                  </div>
-                ))}
-              </div>
-            )})}
-          </div>
-        </div>
+      {error && <div className="planning-error" role="alert"><p>{error}</p>
+        <button type="button" className="planning-button" onClick={() => {
+          setLoading(true);
+          setError('');
+          setLoadAttempt(previous => previous + 1);
+        }}>Réessayer</button>
+      </div>}
+      {loading ? <p role="status" className="planning-status">Chargement des équipes…</p> : error ? null : activePeople.length === 0 ? (
+        <p className="planning-empty">Aucun membre actif dans le répertoire.</p>
+      ) : <div className="planning-table-wrapper">
+        <table className="planning-table" aria-label={`Calendrier des équipes du ${weekLabel}`}>
+          <thead><tr>
+            <th scope="col">Membre de l’équipe</th>
+            {days.map(day => <th key={dateKey(day)} scope="col" className={dateKey(day) === todayKey ? 'planning-today' : ''}>
+              {new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(day)}
+              <time className="planning-day-date" dateTime={dateKey(day)}>{shortDate.format(day)}</time>
+            </th>)}
+          </tr></thead>
+          <tbody>{activePeople.map(person => <tr key={person.id}>
+            <th scope="row">
+              {personName(person)}
+              {(person.job_title || person.team_name) && <span className="planning-person-meta">
+                {[person.job_title, person.team_name].filter(Boolean).join(' · ')}
+              </span>}
+              {person.work_pattern && <span className="planning-person-pattern">
+                {person.work_pattern === '3x8' ? '3×8' : person.work_pattern === 'journee' ? 'Journée' : person.work_pattern}
+              </span>}
+            </th>
+            {days.map((day, index) => <td key={dateKey(day)} className={dateKey(day) === todayKey ? 'planning-today' : ''}>
+              <DefaultHours person={person} day={index + 1} />
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>}
 
-        <div className="planning-summary">
-          <div><Gauge size={21} /><span>Couverture semaine</span><strong>100%</strong></div>
-          <div><ShieldCheck size={21} /><span>Conformité repos</span><strong>OK</strong></div>
-          <div><Users size={21} /><span>Heures planifiées</span><strong>824 h</strong></div>
-          <p>Planning de démonstration · Les règles de rotation seront configurables dans la prochaine version.</p>
-        </div>
-      </section>
-    </div>
-  )
+      {teamOpen && canEdit && <PlanningTeamDialog people={people} onSaved={upsert} onClose={() => setTeamOpen(false)} />}
+    </section>
+  );
 }
-
-export default Planning

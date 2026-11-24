@@ -16,7 +16,7 @@ const initialParts = [
 const storageKey = 'fsd-conveyor-cv01-v1'
 const equipmentCode = '1SB105'
 const subcomponentNames = { motor: 'Moteur', reducer: 'Réducteur' }
-const status = life => life <= 30 ? { label: 'À traiter', color: '#c44638' } : life <= 60 ? { label: 'À surveiller', color: '#ab6b0a' } : { label: 'Bon état', color: '#208062' }
+const status = life => life === null || life === undefined ? { label: 'À renseigner', color: '#777f7c' } : life <= 30 ? { label: 'À traiter', color: '#c44638' } : life <= 60 ? { label: 'À surveiller', color: '#ab6b0a' } : { label: 'Bon état', color: '#208062' }
 const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : 'Non renseignée'
 async function equipmentApi(path, method = 'GET', body) {
   const response = await apiFetch('/api/equipments' + path, { method, headers: { 'Content-Type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) })
@@ -31,6 +31,7 @@ async function equipmentApi(path, method = 'GET', body) {
 const fromEquipment = equipment => equipment.components.map(component => ({
   id: component.code,
   parentCode: component.parent_code,
+  sortOrder: component.sort_order,
   name: component.name,
   life: component.life === null ? null : Number(component.life),
   last: component.last ?? '',
@@ -123,12 +124,12 @@ export default function Conveyor({ onBack, onEdit, onMove, equipment }) {
     const isSubcomponent = Boolean(editingComponent)
     const fields = {
       name: isSubcomponent ? String(form.get('name')).trim() : current.name,
-      parent_code: isSubcomponent ? 'drive' : null,
+      parent_code: current ? (current.parentCode ?? null) : (isSubcomponent ? 'drive' : null),
       life: Number(form.get('life')),
       last: form.get('last') || null,
       next: form.get('next') || null,
       note: String(form.get('note') || '').trim(),
-      sort_order: isSubcomponent ? (code === 'motor' ? 0 : 1) : initialParts.findIndex(item => item.id === code),
+      sort_order: current?.sortOrder ?? (isSubcomponent ? (code === 'motor' ? 0 : 1) : initialParts.findIndex(item => item.id === code)),
     }
     setSaving(true)
     setMessage('')
@@ -161,7 +162,7 @@ export default function Conveyor({ onBack, onEdit, onMove, equipment }) {
       <div className="section-heading"><span className="section-kicker">FICHE COMPOSANT / 1SB105</span><button className="icon-button" aria-label="Fermer la fiche" onClick={() => { setDetailOpen(false); setEditing(false); setEditingComponent(null); setMessage('') }}><X size={20}/></button></div>
       <h2 id="component-title">{editing && canWrite ? editorPart.name : part.name}</h2>
       {editing && canWrite ? <form key={editorPart.id} onSubmit={save} className="conveyor-form">{editingComponent && <label>Nom du sous-composant<input className="form-control" name="name" maxLength="150" required defaultValue={editorPart.name}/></label>}<label>Niveau de vie estimé (%)<input className="form-control" name="life" type="number" min="0" max="100" step="0.01" required defaultValue={editorPart.life ?? ''}/></label><label>Dernier préventif<input className="form-control" name="last" type="date" defaultValue={editorPart.last}/></label><label>Prochain préventif<input className="form-control" name="next" type="date" defaultValue={editorPart.next}/></label><label>Observations<textarea className="form-control" name="note" rows="3" defaultValue={editorPart.note}/></label><button type="submit" className="primary-cta" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button type="button" className="text-button" disabled={saving} onClick={() => { setEditing(false); setEditingComponent(null) }}>Annuler</button></form> : <>
-        <div className="shift-now"><strong>{part.life} %</strong><span style={{ color: status(part.life).color }}>{status(part.life).label} · Niveau de vie estimé</span><div className="progress"><i style={{ width: `${part.life}%`, background: status(part.life).color }}/></div></div>
+        <div className="shift-now"><strong>{part.life === null ? '—' : `${part.life} %`}</strong><span style={{ color: status(part.life).color }}>{status(part.life).label} · Niveau de vie estimé</span><div className="progress"><i style={{ width: `${part.life ?? 0}%`, background: status(part.life).color }}/></div></div>
         <dl><dt>Dernier préventif</dt><dd>{dateLabel(part.last)}</dd><dt>Prochain préventif</dt><dd>{dateLabel(part.next)}{overdue(part) && ' · En retard'}</dd></dl>
         <p>{part.note || 'Aucune observation.'}</p>
         {canWrite ? <button className="primary-cta" disabled={saving} onClick={() => { if (canWrite) { setEditingComponent(null); setEditing(true) } }}>Mettre à jour la fiche<Wrench size={16}/></button> : <p className="equipment-form-help">Lecture seule</p>}

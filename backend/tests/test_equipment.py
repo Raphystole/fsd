@@ -44,7 +44,9 @@ def test_catalog_initialization_is_idempotent_and_preserves_existing_records(cli
     assert records["DISA"]["components"][0]["note"] == "Observation à conserver"
     assert Decimal(records["DISA"]["components"][0]["life"]) == Decimal("72.50")
     assert (records["SK60"]["plan_x"], records["SK60"]["plan_y"]) == (57, 48)
-    assert records["FUSION"]["components"] == []
+    assert len(records["FUSION"]["components"]) == 12
+    assert all(part["life"] is None for part in records["FUSION"]["components"])
+    assert next(part for part in records["FUSION"]["components"] if part["code"] == "furnace-1")["parent_code"] == "four-1"
     assert client.post("/api/equipments/catalog/initialize").json() == first.json()
     assert client.get("/api/equipments/1SB105").status_code == 404
 
@@ -65,7 +67,7 @@ def test_legacy_conveyor_import_keeps_components_and_receives_layout(client):
     assert child.status_code == 200
     assert client.post("/api/equipments/catalog/initialize").status_code == 200
     loaded = client.get("/api/equipments/1SB105").json()
-    assert {part["code"] for part in loaded["components"]} == {"drive", "motor"}
+    assert {part["code"] for part in loaded["components"]} == {"tail", "belt", "head", "rollers", "drive", "motor", "reducer"}
     assert next(part for part in loaded["components"] if part["code"] == "motor")["parent_code"] == "drive"
     assert next(part for part in loaded["components"] if part["code"] == "drive")["note"] == "Fiche importée"
 

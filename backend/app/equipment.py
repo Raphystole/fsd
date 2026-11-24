@@ -12,6 +12,7 @@ from sqlalchemy.types import Uuid
 
 from .database import Base, get_db
 from .auth import require_permission
+from .equipment_structure import ensure_equipment_components, validate_component_parent
 
 
 class Equipment(Base):
@@ -257,6 +258,8 @@ def initialize_equipment_catalog(db: Session = Depends(get_db)):
                 # Le placement créé par l'autre requête est conservé.
                 if db.get(EquipmentLayout, equipment.id) is None:
                     raise
+        db.flush()
+        ensure_equipment_components(db, equipment)
     db.commit()
     return list_equipments(db)
 
@@ -279,6 +282,8 @@ def create_equipment(payload: EquipmentCreate, db: Session = Depends(get_db)):
     write_equipment_layout(db, equipment, placement)
     for item in payload.components:
         db.add(EquipmentComponent(equipment_id=equipment.id, **item.model_dump()))
+    db.flush()
+    ensure_equipment_components(db, equipment)
     db.commit()
     db.refresh(equipment)
     return equipment_read(db, equipment)
@@ -289,6 +294,8 @@ def update_equipment(equipment_code: str, payload: EquipmentWrite, db: Session =
     equipment = require_equipment(db, equipment_code)
     equipment.name = payload.name
     write_equipment_layout(db, equipment, payload)
+    db.flush()
+    ensure_equipment_components(db, equipment)
     db.commit()
     db.refresh(equipment)
     return equipment_read(db, equipment)
@@ -332,7 +339,9 @@ def save_equipment_component(
         )
         db.add(component)
     component.name = payload.name or component.name
-    component.parent_id = parent.id if parent else None
+    if "parent_code" in payload.model_fields_set:
+        validate_component_parent(db, equipment.id, component.id, parent.id if parent else None)
+        component.parent_id = parent.id if parent else None
     component.life = payload.life
     component.last = payload.last
     component.next = payload.next

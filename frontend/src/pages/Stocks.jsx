@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Archive, Droplets, Package, Plus, Trash2, Warehouse, X } from 'lucide-react'
+import { Archive, ArrowDownToLine, ArrowUpFromLine, Droplets, Package, Plus, Trash2, Warehouse, X } from 'lucide-react'
 import './Stocks.css'
 import OilShelf from '../components/OilShelf'
 import RawMaterials from './RawMaterials'
+import SpareParts from './SpareParts'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../auth/api'
+import { mergeVisibleOilOrder } from '../data/oilOrder'
 
 const areas = [
-  { id: 'maintenance', name: 'Magasin maintenance', detail: 'Pièces et consommables stockés dans le magasin maintenance.', icon: Warehouse },
+  { id: 'maintenance', name: 'Magasin maintenance', icon: Warehouse },
   { id: 'kardex', name: 'KARDEX', detail: 'Pièces et consommables stockés dans le KARDEX.', icon: Archive },
   { id: 'lubricants', name: 'Huiles / graisses', detail: 'Suivi des huiles', icon: Droplets },
   { id: 'outdoor', name: 'Matières premières', detail: 'Extérieur · tôles, profilés H / U / IPN…', icon: Package },
@@ -39,6 +41,7 @@ export default function Stocks({ onBreadcrumbChange }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [messagePlacement, setMessagePlacement] = useState('panel')
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
   const [reordering, setReordering] = useState(false)
@@ -112,25 +115,21 @@ export default function Stocks({ onBreadcrumbChange }) {
       if (requestId === historyRequest.current) setHistoryLoading(false)
     }
   }
-  async function swapOils(firstId, secondId) {
-    if (!canReorderOils || mutationRequest.current || firstId === secondId) return false
-    const firstIndex = oils.findIndex(oil => oil.id === firstId)
-    const secondIndex = oils.findIndex(oil => oil.id === secondId)
-    if (firstIndex < 0 || secondIndex < 0) return false
+  async function reorderOils(nextIds) {
+    if (!canReorderOils || mutationRequest.current) return false
+    const orderedOils = mergeVisibleOilOrder(oils, visible.map(oil => oil.id), nextIds)
+    if (!orderedOils) { setOrderError('La liste des bidons a changé. Actualisez le stock avant de modifier son ordre.'); return false }
+    if (orderedOils.every((oil, index) => oil.id === oils[index].id)) return true
     const previous = oils
-    const swapped = [...oils]
-    swapped[firstIndex] = oils[secondIndex]
-    swapped[secondIndex] = oils[firstIndex]
     mutationRequest.current = true
     loadBlocked.current = true
     setReordering(true)
     setOrderError('')
     setMessage('')
-    setOils(swapped.map((oil, display_order) => ({ ...oil, display_order })))
+    setOils(orderedOils.map((oil, display_order) => ({ ...oil, display_order })))
     try {
-      const ordered = await api('/oils/order', 'PUT', { oil_ids: swapped.map(oil => oil.id) })
+      const ordered = await api('/oils/order', 'PUT', { oil_ids: orderedOils.map(oil => oil.id) })
       setOils(ordered)
-      setMessage('Ordre des bidons enregistré.')
       return true
     } catch (err) {
       setOils(previous)
@@ -156,6 +155,7 @@ export default function Stocks({ onBreadcrumbChange }) {
       const savedOil = await api(moving ? `/oils/${form.oil.id}/movements` : form.oil ? `/oils/${form.oil.id}` : '/oils', form.mode === 'edit' ? 'PUT' : 'POST', fields)
       setSelectedId(savedOil.id)
       setForm(null)
+      setMessagePlacement('panel')
       setMessage(moving ? 'Mouvement enregistré.' : 'Fiche huile enregistrée.')
       if (moving || form.mode === 'create') setHistoryRefresh(value => value + 1)
       await load()
@@ -179,6 +179,7 @@ export default function Stocks({ onBreadcrumbChange }) {
       setDeleteTargetId(null)
       setHistoryOil('')
       setShelfVersion(value => value + 1)
+      setMessagePlacement('stock')
       setMessage('Bidon supprimé du stock. Son historique est conservé.')
     } catch (err) { setError(err.message) }
     finally { mutationRequest.current = false; loadBlocked.current = false; setDeleting(false) }
@@ -195,21 +196,55 @@ export default function Stocks({ onBreadcrumbChange }) {
   }, [selectedArea, selectedName, onBreadcrumbChange])
   if (!selectedArea) return <div className="page page-frame stocks-page"><p>Vous n’avez accès à aucun espace de stock.</p></div>
   return <div className="page page-frame stocks-page">
-    <header className="stocks-heading"><div className="eyebrow"><span>{['STOCKS', selectedArea.id === 'lubricants' ? 'HUILES & GRAISSES' : selectedArea.name.toLocaleUpperCase('fr'), ...(selectedName ? [selectedName.toLocaleUpperCase('fr')] : [])].join(' / ')}</span></div><div className="stocks-title-row"><div className="hero-copy"><h1>{selectedArea.id === 'lubricants' ? 'Huiles & Graisses' : selectedArea.name}</h1></div><nav className="stock-areas" aria-label="Emplacements de stock">{areas.map(({ id, name, icon: Icon }) => <button type="button" key={id} disabled={!can(`stocks.${id}`) || mutating} aria-current={area === id ? 'page' : undefined} onClick={() => { if (!can(`stocks.${id}`) || mutating || mutationRequest.current) return; setDeleteTargetId(null); setArea(id); setForm(null); setSelectedId(null); setSelectedMaterialName(null); setHistoryOil('') }}><Icon size={16}/><span>{name}</span></button>)}</nav></div></header>
-    {area === 'outdoor' ? <RawMaterials onSelectedItemChange={setSelectedMaterialName} /> : area !== 'lubricants' ? <section className="stock-area-placeholder"><span className="section-kicker">STOCKS</span><h2>{selectedArea.name}</h2><p>{selectedArea.detail}</p></section> : <>
+    <header className="stocks-heading">
+      <div className="eyebrow"><span>{['STOCKS', selectedArea.id === 'lubricants' ? 'HUILES & GRAISSES' : selectedArea.name.toLocaleUpperCase('fr'), ...(selectedName ? [selectedName.toLocaleUpperCase('fr')] : [])].join(' / ')}</span></div>
+      <div className="stocks-title-row">
+        <div className="hero-copy"><h1>{selectedArea.id === 'lubricants' ? 'Huiles & Graisses' : selectedArea.name}</h1></div>
+        <nav className="stock-areas" aria-label="Emplacements de stock">
+          {areas.map(({ id, name, icon: Icon }) => {
+            const allowed = can(`stocks.${id}`)
+            return <button type="button" key={id}
+              className={allowed ? undefined : 'stock-area-locked'}
+              disabled={!allowed || mutating}
+              title={allowed ? undefined : 'Vous n’avez pas accès à cette rubrique.'}
+              aria-current={area === id ? 'page' : undefined}
+              onClick={() => {
+                if (!allowed || mutating || mutationRequest.current) return
+                setDeleteTargetId(null)
+                setArea(id)
+                setForm(null)
+                setSelectedId(null)
+                setSelectedMaterialName(null)
+                setHistoryOil('')
+              }}>
+              <Icon size={16} /><span>{name}</span>
+            </button>
+          })}
+        </nav>
+      </div>
+    </header>
+    {area === 'outdoor' ? <RawMaterials onSelectedItemChange={setSelectedMaterialName} /> : area === 'maintenance' ? <SpareParts /> : area !== 'lubricants' ? <section className="stock-area-placeholder"><span className="section-kicker">STOCKS</span><h2>{selectedArea.name}</h2><p>{selectedArea.detail}</p></section> : <>
       <div className="stocks-content">
       <div className="stocks-actions"><span className="stock-count">{loading ? 'Chargement…' : `${number(oils.length)} bidon${oils.length === 1 ? '' : 's'} suivi${oils.length === 1 ? '' : 's'}`}</span><label className="stock-search"><span className="stock-sr-only">Rechercher une huile</span><input className="form-control" type="search" aria-label="Rechercher une huile" value={search} onChange={e => setSearch(e.target.value)} placeholder="Nom, référence, grade, emplacement…"/></label>{canWriteOils && <button className="primary-cta stock-add-button" disabled={loading || mutating || !!error && !oils.length} onClick={() => openForm({ mode: 'create' })}><Plus size={17}/>Ajouter une huile</button>}</div>
 
       {error && <div className="stock-error" role="alert">{error}<button className="text-button" disabled={loading || mutating} onClick={load}>Réessayer le chargement</button></div>}
-      <p className="stock-message" role="status">{message}</p>
+      <p className="stock-message" role="status">{messagePlacement === 'stock' ? message : ''}</p>
       {orderError && <p className="stock-error oil-order-error" role="alert">{orderError}</p>}
       <div className="oil-workspace"><div className="oil-workspace-main">
-      {loading ? <p role="status">Chargement du stock…</p> : oils.length === 0 ? !error && <div className="stock-empty"><Droplets size={36} strokeWidth={1}/><h3>Votre première huile</h3><p>Ajoutez une référence et son stock initial pour commencer le suivi.</p>{canWriteOils && <button className="outline-button" onClick={() => openForm({ mode: 'create' })}><Plus size={16}/>Ajouter une huile</button>}</div> : <><OilShelf key={shelfVersion} oils={oils} visible={visible} selectedId={selectedId} canWrite={canWriteOils} canReorder={canReorderOils} disabled={mutating} reordering={reordering} onSwap={swapOils} onSelect={oil => { setDeleteTargetId(null); setSelectedId(oil.id); setForm(null); setMessage(''); setError(''); setHistoryOil(oil.id) }}/>{!visible.length && <p className="stock-no-results">Aucune huile ne correspond à cette recherche.</p>}</>}
+      {loading ? <p role="status">Chargement du stock…</p> : oils.length === 0 ? !error && <div className="stock-empty"><Droplets size={36} strokeWidth={1}/><h3>Votre première huile</h3><p>Ajoutez une référence et son stock initial pour commencer le suivi.</p>{canWriteOils && <button className="outline-button" onClick={() => openForm({ mode: 'create' })}><Plus size={16}/>Ajouter une huile</button>}</div> : <><OilShelf key={shelfVersion} visible={visible} selectedId={selectedId} canReorder={canReorderOils} disabled={mutating} reordering={reordering} onReorder={reorderOils} onSelect={oil => { setDeleteTargetId(null); setSelectedId(oil.id); setForm(null); setMessage(''); setError(''); setHistoryOil(oil.id) }}/>{!visible.length && <p className="stock-no-results">Aucune huile ne correspond à cette recherche.</p>}</>}
       </div>
       <aside id="oil-selected-detail" className={`oil-side-panel ${selectedOil || form ? 'is-open' : ''}`} aria-label="Fiche huile">
+      <p className="stock-message oil-panel-message" role="status">{messagePlacement === 'panel' && (selectedOil || form) ? message : ''}</p>
       {selectedOil && !form && <section className="oil-selected-detail" aria-labelledby="oil-selected-title"><div className="stock-section-title"><div><span className="section-kicker">HUILE SÉLECTIONNÉE</span><h2 id="oil-selected-title">{selectedOil.name}</h2></div><button className="icon-button" disabled={mutating} aria-label="Fermer les détails de l’huile" onClick={() => { setSelectedId(null); setForm(null); setDeleteTargetId(null); setHistoryOil('') }}><X size={18}/></button></div>
         <dl><div><dt>Disponible</dt><dd>{number(selectedOil.quantity)} L{selectedOil.capacity ? ` / ${number(selectedOil.capacity)} L` : ' · Capacité à renseigner'}</dd></div><div><dt>Référence / grade</dt><dd>{[selectedOil.reference, selectedOil.grade].filter(Boolean).join(' · ') || 'Non renseigné'}</dd></div><div><dt>Emplacement</dt><dd>{selectedOil.location || 'Non renseigné'}</dd></div></dl>
-        {canWriteOils ? <div className="stock-row-actions"><button disabled={mutating} className="outline-button" onClick={() => openForm({ mode: 'edit', oil: selectedOil })}>Modifier la fiche</button>{['inventaire', 'entree', 'sortie'].map(kind => <button key={kind} disabled={mutating} className="outline-button" onClick={() => openForm({ mode: 'movement', kind, oil: selectedOil })}>{movementNames[kind]}</button>)}</div> : <p className="stock-form-help">Lecture seule</p>}
+        {canWriteOils ? <div className="stock-row-actions">
+          <button type="button" disabled={mutating} className="outline-button" onClick={() => openForm({ mode: 'edit', oil: selectedOil })}>Modifier la fiche</button>
+          {['inventaire', 'entree', 'sortie'].map(kind => <button type="button" key={kind} disabled={mutating} className="outline-button" onClick={() => openForm({ mode: 'movement', kind, oil: selectedOil })}>
+            {kind === 'entree' && <ArrowDownToLine size={16} aria-hidden="true"/>}
+            {kind === 'sortie' && <ArrowUpFromLine size={16} aria-hidden="true"/>}
+            {movementNames[kind]}
+          </button>)}
+        </div> : <p className="stock-form-help">Lecture seule</p>}
         {canWriteOils && <div className="oil-delete-actions">{deleteTargetId === selectedOil.id ? <>
           <p className="oil-delete-question">Supprimer le bidon « {selectedOil.name} » ?</p>
           <p className="stock-form-help">Le bidon sera retiré du stock. Son historique sera conservé.</p>

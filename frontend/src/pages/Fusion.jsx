@@ -49,7 +49,7 @@ export default function Fusion({ equipment, onBack, onChange, onEdit, onMove }) 
       <div className="eyebrow"><button type="button" disabled={saving} onClick={onBack}>ÉQUIPEMENTS</button><span>/ {equipment.code}</span></div>
       <div className="hero-copy"><h1>{equipment.name}</h1></div>
     </header>
-    <section className="conveyor-stage fusion-stage" aria-label="Vue isométrique des deux fours de fusion avec aspirations et vérins de basculement">
+    <section className="conveyor-stage fusion-stage" aria-label="Vue isométrique des fours de fusion, du VIP et du transformateur 20 kV">
       <FusionSketch components={equipment.components ?? []} selectedCode={selectedCode} onSelect={select} disabled={saving}/>
     </section>
     <aside id="fusion-component-detail" className="conveyor-detail fusion-detail" aria-labelledby="fusion-component-title">
@@ -70,7 +70,7 @@ export default function Fusion({ equipment, onBack, onChange, onEdit, onMove }) 
           {canWrite ? <button className="primary-cta" disabled={saving} onClick={() => { if (canWrite) { setEditing(true); setError(''); setMessage('') } }}>Mettre à jour la fiche<Wrench size={16}/></button> : <p className="equipment-form-help">Lecture seule</p>}
         </>}
         {error && <p className="equipment-error" role="alert">{error}</p>}<p className="equipment-message" role="status">{message}</p>
-      </> : <div className="conveyor-detail-empty"><span className="section-kicker">FICHE COMPOSANT / {equipment.code}</span><h2 id="fusion-component-title">Vos fours, en détail</h2><p>Sélectionnez une bobine, un couvercle ou les vérins de basculement pour consulter sa fiche de maintenance.</p><Wrench size={28} strokeWidth={1}/></div>}
+      </> : <div className="conveyor-detail-empty"><span className="section-kicker">FICHE COMPOSANT / {equipment.code}</span><h2 id="fusion-component-title">Vos fours, en détail</h2><p>Sélectionnez un élément des fours, le VIP ou le transformateur pour consulter sa fiche de maintenance.</p><Wrench size={28} strokeWidth={1}/></div>}
       <EquipmentActions onEdit={canWrite ? onEdit : undefined} onMove={canWrite ? onMove : undefined} disabled={saving || !canWrite}/>
     </aside>
     <footer className="conveyor-footer fusion-footer"><button className="text-button" disabled={saving} onClick={onBack}><ArrowLeft size={15}/>Retour aux équipements</button><span>CROQUIS TECHNIQUE · FOURS DE FUSION</span></footer>

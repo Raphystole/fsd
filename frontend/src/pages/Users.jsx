@@ -13,6 +13,7 @@ const resources = [
   { key: 'stocks.kardex', label: 'KARDEX', group: 'Stocks' },
   { key: 'stocks.lubricants', label: 'Huiles & Graisses', group: 'Stocks' },
   { key: 'stocks.outdoor', label: 'Matières premières', group: 'Stocks' },
+  { key: 'stocks.spare_parts_issue', label: 'Valider les sorties de pièces', group: 'Stocks' },
   { key: 'purchasing', label: 'Achats', group: 'Gestion' },
 ]
 const permissionModes = [

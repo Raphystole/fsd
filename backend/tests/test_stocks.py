@@ -12,7 +12,7 @@ from test_api import app, authenticated_client
 from auth_test_helpers import TEST_ADMIN_HASH, TEST_ADMIN_PASSWORD
 from app.auth import User
 from app.database import Base, get_db
-from app.stocks import Oil, OilMovement
+from app.stocks import Oil, OilMovement, RawMaterial
 
 
 def test_oil_movements_and_inventory():
@@ -103,6 +103,31 @@ def create_ordered_oil(client, name, quantity):
     response = client.post("/api/stocks/oils", json={"name": name, "quantity": quantity, "minimum": 0})
     assert response.status_code == 201
     return response.json()
+
+
+def test_raw_material_requires_whole_quantity_and_preserves_legacy_amounts(oil_order_env):
+    client = oil_order_env.client
+    url = "/api/stocks/materials"
+    fields = {"name": "Tôle acier", "category": "toles", "specification": "2000 × 1000 × 10 mm"}
+
+    assert client.post(url, json={**fields, "quantity": 2.5}).status_code == 422
+    response = client.post(url, json={**fields, "quantity": 3})
+    assert response.status_code == 201, response.text
+    material = response.json()
+    assert Decimal(material["quantity"]) == 3
+    assert "unit" not in material
+
+    with Session(oil_order_env.engine) as db:
+        previous = db.get(RawMaterial, uuid.UUID(material["id"]))
+        previous.quantity = Decimal("2.5")
+        db.commit()
+
+    path = f"{url}/{material['id']}"
+    assert client.put(path, json={**fields, "quantity": 2.5}).status_code == 422
+    assert Decimal(client.get(url).json()[0]["quantity"]) == Decimal("2.5")
+    edited = client.put(path, json={**fields, "quantity": 2})
+    assert edited.status_code == 200, edited.text
+    assert Decimal(edited.json()["quantity"]) == 2
 
 
 def test_visual_oil_order_persists_after_edit_movement_and_new_append(oil_order_env):
