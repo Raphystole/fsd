@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { Link, Navigate, Outlet, createBrowserRouter, useNavigate } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import {
   ArrowUpRight,
   Clock3,
@@ -9,15 +11,18 @@ import './App.css'
 import Navbar from "./components/Navbar"
 import Header from "./components/Header"
 
-import Planning from "./pages/Planning"
-import Equipments from './pages/Equipments'
-import Stocks from './pages/Stocks'
-import Interventions from './pages/Interventions'
-import UsersManagement from './pages/Users'
 import Login, { Account, PasswordChange } from './pages/Login'
 import AuthProvider from './auth/AuthProvider'
 import { useAuth } from './auth/AuthContext'
 import { canOpenPage, firstAllowedPage } from './auth/permissions'
+import { pagePath, pagePaths, stockSections } from './data/navigation'
+import RouteBreadcrumb from './components/RouteBreadcrumb'
+
+const Planning = lazy(() => import('./pages/Planning'))
+const Equipments = lazy(() => import('./pages/Equipments'))
+const Stocks = lazy(() => import('./pages/Stocks'))
+const Interventions = lazy(() => import('./pages/Interventions'))
+const UsersManagement = lazy(() => import('./pages/Users'))
 
 const teams = [
   { id: 'a', name: 'Équipe A', lead: 'M. Laurent', people: 6, color: '#146ef5' },
@@ -39,7 +44,7 @@ function MainPage({ onNavigate, canNavigate }) {
   return (
     <div className="page dashboard-page">
       <section className="hero-grid">
-        <div className="eyebrow"><span>VUE D'ENSEMBLE</span></div>
+        <RouteBreadcrumb/>
         <div className="hero-copy">
           <h1>La maintenance,<br />en mouvement<span className="blue-block">.</span></h1>
           <p>Une vue claire de vos équipes aujourd’hui — avant de piloter demain chaque intervention et chaque équipement.</p>
@@ -85,44 +90,44 @@ function MainPage({ onNavigate, canNavigate }) {
 
 function AuthenticatedApp() {
   const { user, logout } = useAuth()
-  const [active, setActive] = useState(() => firstAllowedPage(user))
   const [navOpen, setNavOpen] = useState(false)
-  const effectivePage = canOpenPage(user, active) ? active : firstAllowedPage(user)
-  const navigate = (page) => {
-    if (!canOpenPage(user, page)) return
-    setActive(page);
-    setNavOpen(false)
-  }
-  const renderPage = () => {
-    switch (effectivePage) {
-      case 'equipment':
-        return <Equipments />
-      case 'stocks':
-        return <Stocks />
-      case 'workorders':
-        return <Interventions />
-      case 'planning':
-        return <Planning />
-      case 'users':
-        return user.is_admin ? <UsersManagement /> : <Account />
-      case 'account':
-        return <Account />
-      case 'dashboard':
-        return <MainPage onNavigate={navigate} canNavigate={page => canOpenPage(user, page)}/>
-      default:
-        return <p className="access-empty">Vous n’avez pas accès à cette rubrique.</p>
-    }
-  }
   return (
     <div className="app-shell">
-      <Navbar active={effectivePage} onNavigate={navigate} user={user} onLogout={logout} open={navOpen} onClose={() => setNavOpen(false)} />
+      <Navbar user={user} onLogout={logout} open={navOpen} onClose={() => setNavOpen(false)} />
       {navOpen && <button className="nav-backdrop" onClick={() => setNavOpen(false)} aria-label="Fermer le menu" />}
       <div className="content-shell">
         <Header onMenu={() => setNavOpen(true)} />
-        <main>{renderPage()}</main>
+        <main><Suspense fallback={<p className="access-empty" role="status">Chargement de la page…</p>}><Outlet/></Suspense></main>
       </div>
     </div>
   )
+}
+
+function Dashboard() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  return <MainPage onNavigate={page => navigate(pagePath(page))} canNavigate={page => canOpenPage(user, page)}/>
+}
+
+function Home() {
+  const { user } = useAuth()
+  const page = firstAllowedPage(user)
+  return page === 'dashboard' ? <Dashboard/> : <Navigate to={pagePath(page)} replace/>
+}
+
+function MissingPage() {
+  const { user } = useAuth()
+  return <section className="page page-frame"><h1>Page introuvable</h1>
+    <Link to={pagePath(firstAllowedPage(user))}>Revenir à l’accueil</Link>
+  </section>
+}
+
+function RoutePage({ page, Screen }) {
+  const { user } = useAuth()
+  if (!canOpenPage(user, page)) {
+    return <p className="access-empty" role="alert">Vous n’avez pas accès à cette rubrique.</p>
+  }
+  return <><Screen/><Outlet/></>
 }
 
 function SessionGate() {
@@ -133,7 +138,56 @@ function SessionGate() {
   return <AuthenticatedApp key={user.id}/>
 }
 
+function SelectionRoute() { return null }
+
+function section(page, label, Screen, children) {
+  return {
+    path: pagePaths[page].slice(1),
+    element: <RoutePage page={page} Screen={Screen}/>,
+    handle: { label },
+    children,
+  }
+}
+
+const router = createBrowserRouter([{
+  path: '/',
+  element: <SessionGate/>,
+  children: [
+    { index: true, Component: Home, handle: { label: 'Vue d’ensemble' } },
+    { path: 'connexion', element: <Navigate to={pagePath('dashboard')} replace/> },
+    { path: 'vue-d-ensemble', element: <Navigate to={pagePath('dashboard')} replace/> },
+    section('planning', 'Planning équipes', Planning),
+    section('equipment', 'Équipements', Equipments, [
+      { path: 'arborescence', handle: { label: 'Arborescence', view: 'tree' }, Component: SelectionRoute, children: [
+        { path: ':treeEquipment', handle: { labelParam: 'treeEquipment' }, Component: SelectionRoute, children: [
+          { path: 'composants/:treeComponent', handle: { labelParam: 'treeComponent' }, Component: SelectionRoute },
+        ] },
+      ] },
+      { path: ':equipmentCode', handle: { labelParam: 'equipmentCode' }, Component: SelectionRoute, children: [
+        { path: 'composants/:componentCode', handle: { labelParam: 'componentCode' }, Component: SelectionRoute },
+      ] },
+    ]),
+    section('stocks', 'Stocks', Stocks, Object.entries(stockSections).map(([area, { slug, label }]) => ({
+      path: slug, handle: { area, label }, Component: SelectionRoute,
+      children: area === 'kardex' ? undefined : [
+        { path: ':stockItem', handle: { labelParam: 'stockItem' }, Component: SelectionRoute },
+      ],
+    }))),
+    section('workorders', 'Interventions', Interventions, [
+      { path: ':orderReference', handle: { labelParam: 'orderReference' }, Component: SelectionRoute },
+    ]),
+    { path: 'administration', handle: { label: 'Administration' }, Component: Outlet, children: [
+      { index: true, element: <Navigate to={pagePath('users')} replace/> },
+      { ...section('users', 'Utilisateurs', UsersManagement, [
+        { path: ':userId', handle: { labelParam: 'userId' }, Component: SelectionRoute },
+      ]), path: 'utilisateurs' },
+    ] },
+    section('account', 'Mon compte', Account),
+    { path: '*', Component: MissingPage },
+  ],
+}])
+
 export default function App() {
-  return <AuthProvider><SessionGate/></AuthProvider>
+  return <AuthProvider><RouterProvider router={router}/></AuthProvider>
 }
 

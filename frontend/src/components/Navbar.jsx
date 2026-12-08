@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, NavLink } from 'react-router'
 import {
   CalendarDays,
   CircleHelp,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import '../App.css'
 import { canOpenPage } from '../auth/permissions'
+import { pagePath } from '../data/navigation'
 
 const navItems = [
   { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
@@ -32,7 +34,7 @@ function Logo() {
   )
 }
 
-function Navbar({ active, onNavigate, open, onClose, user, onLogout }) {
+function Navbar({ open, onClose, user, onLogout }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const [error, setError] = useState('')
   async function signOut() {
@@ -50,29 +52,21 @@ function Navbar({ active, onNavigate, open, onClose, user, onLogout }) {
       </div>
       <nav className="primary-nav" aria-label="Navigation principale">
         <p className="nav-label">ESPACE DE TRAVAIL</p>
-        {navItems.map(({ id, label, icon: Icon, soon }) => {
-          const allowed = canOpenPage(user, id)
-          return (
-          <button
-            key={id}
-            className={`nav-item ${active === id ? 'active' : ''}`}
-            onClick={() => allowed && !soon && onNavigate(id)}
-            disabled={!allowed || !!soon}
-            aria-disabled={!allowed || !!soon}
-            title={!allowed ? 'Vous n’avez pas accès à cette rubrique.' : soon ? 'Fonctionnalité à venir' : undefined}
-          >
-            <Icon size={18} strokeWidth={1.8} />
-            <span>{label}</span>
-            {!allowed ? <Lock className="nav-lock" size={13} aria-label="Accès non autorisé"/> : soon && <span className="soon">BIENTÔT</span>}
-          </button>
-        )})}
+        {navItems.map(({ id, label, icon: Icon }) => canOpenPage(user, id)
+          ? <NavLink key={id} className="nav-item" to={pagePath(id)} onClick={onClose}>
+            <Icon size={18} strokeWidth={1.8}/><span>{label}</span>
+          </NavLink>
+          : <button key={id} type="button" className="nav-item" disabled aria-disabled="true" title="Vous n’avez pas accès à cette rubrique.">
+            <Icon size={18} strokeWidth={1.8}/><span>{label}</span>
+            <Lock className="nav-lock" size={13} aria-label="Accès non autorisé"/>
+          </button>)}
       </nav>
       <div className="sidebar-bottom">
         {canOpenPage(user, 'users') && (
           <>
-            <button type="button" className={`nav-item ${active === 'users' ? 'active' : ''}`} onClick={() => onNavigate('users')}>
+            <NavLink to={pagePath('users')} className="nav-item" onClick={onClose}>
               <Users size={18} /><span>Utilisateurs</span>
-            </button>
+            </NavLink>
             <button type="button" className="nav-item" disabled title="Fonctionnalité à venir">
               <Settings size={18} /><span>Paramètres</span>
             </button>
@@ -82,7 +76,7 @@ function Navbar({ active, onNavigate, open, onClose, user, onLogout }) {
           <CircleHelp size={18} /><span>Centre d’aide</span>
         </button>
         <div className="user-card">
-          <button type="button" className="user-profile" onClick={() => onNavigate('account')} title="Mon compte"><div className="avatar">{user.initials || user.display_name.slice(0, 2).toLocaleUpperCase('fr')}</div><div><strong>{user.display_name}</strong><span>{user.role}</span></div></button>
+          <Link className="user-profile" to={pagePath('account')} onClick={onClose} title="Mon compte"><div className="avatar">{user.initials || user.display_name.slice(0, 2).toLocaleUpperCase('fr')}</div><div><strong>{user.display_name}</strong><span>{user.role}</span></div></Link>
           <button type="button" className="user-logout" disabled={loggingOut} onClick={signOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
         </div>
         {error && <p className="user-logout-error" role="alert">{error}</p>}

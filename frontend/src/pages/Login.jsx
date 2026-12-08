@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { ArrowUpRight, Eye, EyeOff, KeyRound, LogOut } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import RouteBreadcrumb from '../components/RouteBreadcrumb'
 import './Auth.css'
 
 function PasswordField({ label, name, autoComplete, minLength, autoFocus = false }) {
@@ -73,5 +74,5 @@ export function PasswordChange({ mandatory = false }) {
 
 export function Account() {
   const { user } = useAuth()
-  return <div className="page page-frame account-page"><header><div className="eyebrow"><span>MON COMPTE</span></div><div className="hero-copy"><h1>{user.display_name}</h1></div></header><div className="account-content"><dl className="account-identity"><div><dt>Adresse e-mail</dt><dd>{user.email}</dd></div><div><dt>Fonction</dt><dd>{user.role || 'Non renseignée'}</dd></div><div><dt>Profil</dt><dd>{user.is_admin ? 'Administrateur' : 'Accès personnalisés'}</dd></div></dl><PasswordChange/></div></div>
+  return <div className="page page-frame account-page"><header><RouteBreadcrumb/><div className="hero-copy"><h1>{user.display_name}</h1></div></header><div className="account-content"><dl className="account-identity"><div><dt>Adresse e-mail</dt><dd>{user.email}</dd></div><div><dt>Fonction</dt><dd>{user.role || 'Non renseignée'}</dd></div><div><dt>Profil</dt><dd>{user.is_admin ? 'Administrateur' : 'Accès personnalisés'}</dd></div></dl><PasswordChange/></div></div>
 }

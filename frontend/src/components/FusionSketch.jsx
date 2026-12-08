@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import EquipmentCallout from './EquipmentCallout'
+import EquipmentCallouts from './EquipmentCallout'
 import { fusionComponents } from '../data/equipmentCatalog'
 
 const colors = {
@@ -244,7 +244,7 @@ const annotations = {
   'lift-1': { anchor: [176, -22, 90], label: [810, 200] },
   'lift-2': { anchor: [-44, -22, 90], label: [210, 560] },
   'frame-1': { anchor: [171, 35, 85], label: [570, 735] },
-  'frame-2': { anchor: [-49, 35, 85], label: [130, 430] },
+  'frame-2': { anchor: [-49, 35, 85], label: [130, 690] },
   vip: { anchor: [355, -53, 100], label: [1050, 280] },
   'transformer-20kv': { anchor: [546, -39, 78], label: [1100, 760] },
 }
@@ -297,17 +297,10 @@ export function FusionAssembly({ components = [], selectedCode = null, onSelect,
 export default function FusionSketch({ components = [], selectedCode = null, onSelect, disabled = false, detailId = 'fusion-component-detail' }) {
   return <svg viewBox="0 0 1260 820" role="group" aria-label="Vue isométrique des fours de fusion, four 1 à droite et four 2 à gauche, avec leurs châssis, couvercles, vérins et, à droite, le VIP et le transformateur 20 kV">
     <FusionAssembly components={components} selectedCode={selectedCode} onSelect={onSelect} disabled={disabled} detailId={detailId}/>
-    {fusionComponents.filter(component => annotations[component.code]).map((component, index) => <EquipmentCallout
-      key={component.code}
-      number={index + 1}
-      name={nameFor(components, component.code)}
-      position={project(...annotations[component.code].anchor)}
-      label={annotations[component.code].label}
-      life={componentFor(components, component.code)?.life ?? null}
-      selected={selectedCode === component.code}
-      onSelect={() => onSelect?.(component.code)}
-      controls={detailId}
-      disabled={disabled}
-    />)}
+    <EquipmentCallouts controls={detailId} disabled={disabled} onSelect={onSelect}
+      items={fusionComponents.filter(({ code }) => annotations[code]).map(({ code }, index) => ({
+        code, number: index + 1, name: nameFor(components, code), position: project(...annotations[code].anchor),
+        label: annotations[code].label, life: componentFor(components, code)?.life, selected: selectedCode === code,
+      }))}/>
   </svg>
 }

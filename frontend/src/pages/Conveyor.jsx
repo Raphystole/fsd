@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import RouteBreadcrumb from '../components/RouteBreadcrumb'
 import { Wrench, X } from 'lucide-react'
 import ConveyorSketch from '../components/ConveyorSketch'
-import EquipmentActions from '../components/EquipmentActions'
+import { EquipmentComponentList, EquipmentSheetHeader } from '../components/EquipmentSheet'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../auth/api'
 import './Conveyor.css'
@@ -52,21 +53,70 @@ function readParts() {
   return initialParts
 }
 
-export default function Conveyor({ onBack, onEdit, onMove, equipment }) {
+function DriveComponents({ parts, canWrite, saving, onEdit }) {
+  const childrenByParent = new Map()
+  for (const component of parts) {
+    if (!component.parentCode || component.id === 'drive') continue
+    if (!childrenByParent.has(component.parentCode)) childrenByParent.set(component.parentCode, [])
+    childrenByParent.get(component.parentCode).push(component)
+  }
+  const defaults = Object.entries(subcomponentNames)
+    .filter(([id]) => !parts.some(component => component.id === id))
+    .map(([id, name]) => ({ id, name, life: null }))
+  childrenByParent.set('drive', [...(childrenByParent.get('drive') ?? []), ...defaults])
+
+  function renderChildren(parentCode) {
+    const children = childrenByParent.get(parentCode)
+    if (!children?.length) return null
+
+    return <ul className="drive-subcomponent-list">{children.map(child => {
+      const configured = child.life != null
+      const details = status(child.life)
+      const action = !canWrite ? 'Lecture seule' : configured ? 'Modifier la fiche' : 'Compléter la fiche'
+      return <li key={child.id}>
+        <button type="button" className="drive-subcomponent" disabled={saving || !canWrite}
+          aria-label={`${child.name}, ${action.toLocaleLowerCase('fr')}`} onClick={() => onEdit(child.id)}>
+          <span className="drive-subcomponent-copy">
+            <strong>{child.name}</strong>
+            {configured && <small className="drive-subcomponent-status" style={{ color: details.color }}>{child.life} % · {details.label}</small>}
+            <small className={`drive-subcomponent-action ${configured ? '' : 'is-complete'}`}>{action}</small>
+          </span>
+          {configured && <span className="drive-subcomponent-dates"><small>Dernier préventif · {dateLabel(child.last)}</small><small>Prochain préventif · {dateLabel(child.next)}</small></span>}
+          {configured && child.note && <span className="drive-subcomponent-note">{child.note}</span>}
+          <Wrench className="drive-subcomponent-icon" size={17} aria-hidden="true"/>
+        </button>
+        {renderChildren(child.id)}
+      </li>
+    })}</ul>
+  }
+
+  return <section className="drive-subcomponents" aria-labelledby="conveyor-drive-components-title">
+    <h3 id="conveyor-drive-components-title" className="section-kicker">COMPOSANTS INDIVIDUELS</h3>
+    {renderChildren('drive')}
+  </section>
+}
+
+export default function Conveyor({ componentCode: selected, onSelectComponent, onBack, onEdit, onMove, equipment }) {
   const { can } = useAuth()
   const canRead = can('equipment')
   const canWrite = can('equipment', 'write')
   const [parts, setParts] = useState(readParts)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [selected, setSelected] = useState('belt')
-  const [editing, setEditing] = useState(false)
-  const [editingComponent, setEditingComponent] = useState(null)
+  const [editingCode, setEditingCode] = useState(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  const part = parts.find(p => p.id === selected)
-  const [detailOpen, setDetailOpen] = useState(false)
-  const choose = id => { setSelected(id); setEditing(false); setEditingComponent(null); setMessage(''); setDetailOpen(true) }
+  const part = parts.find(p => p.id === selected) ?? (Object.hasOwn(subcomponentNames, selected) ? {
+    id: selected, parentCode: 'drive', name: subcomponentNames[selected], life: null, last: '', next: '', note: '',
+  } : null)
+  const detailOpen = Boolean(part)
+  const editing = editingCode === selected
+  function choose(id) {
+    if (saving) return
+    onSelectComponent(id)
+    setEditingCode(null)
+    setMessage('')
+  }
   useEffect(() => {
     if (!canRead) return
     let active = true
@@ -117,19 +167,18 @@ export default function Conveyor({ onBack, onEdit, onMove, equipment }) {
   const overdue = p => p.next && p.next < new Date().toLocaleDateString('sv-SE')
   async function save(event) {
     event.preventDefault()
-    if (!canWrite || saving) return
+    if (!canWrite || saving || !part) return
     const form = new FormData(event.currentTarget)
-    const code = editingComponent ?? selected
-    const current = parts.find(component => component.id === code)
-    const isSubcomponent = Boolean(editingComponent)
+    const code = part.id
+    const isSubcomponent = Boolean(part.parentCode)
     const fields = {
-      name: isSubcomponent ? String(form.get('name')).trim() : current.name,
-      parent_code: current ? (current.parentCode ?? null) : (isSubcomponent ? 'drive' : null),
+      name: isSubcomponent ? String(form.get('name')).trim() : part.name,
+      parent_code: part.parentCode ?? null,
       life: Number(form.get('life')),
       last: form.get('last') || null,
       next: form.get('next') || null,
       note: String(form.get('note') || '').trim(),
-      sort_order: current?.sortOrder ?? (isSubcomponent ? (code === 'motor' ? 0 : 1) : initialParts.findIndex(item => item.id === code)),
+      sort_order: part.sortOrder ?? (isSubcomponent ? (code === 'motor' ? 0 : 1) : initialParts.findIndex(item => item.id === code)),
     }
     setSaving(true)
     setMessage('')
@@ -139,52 +188,39 @@ export default function Conveyor({ onBack, onEdit, onMove, equipment }) {
       setParts(updated)
       saveLegacyCache(updated)
       setMessage('Fiche enregistrée dans la base des équipements.')
-      setEditing(false)
-      setEditingComponent(null)
+      setEditingCode(null)
     } catch (error) {
       setMessage('Enregistrement impossible : ' + error.message)
     } finally { setSaving(false) }
   }
-  const driveChildren = parts.filter(component => component.parentCode === 'drive')
-  const editorPart = parts.find(component => component.id === (editingComponent ?? selected)) ?? (editingComponent ? { id: editingComponent, name: subcomponentNames[editingComponent], life: null, last: '', next: '', note: '' } : part)
-  const editChild = code => { if (canWrite) { setEditingComponent(code); setEditing(true); setMessage('') } }
+  const maintenanceRecords = parts.filter(component => !component.parentCode).map(component => ({ ...component, code: component.id }))
+  const editChild = code => { if (canWrite) { onSelectComponent(code); setEditingCode(code); setMessage('') } }
+  const equipmentName = equipment?.name ?? 'Tapis 1SB105'
   return <div className="page page-frame conveyor-page">
-    <header className="conveyor-heading">
-      <div className="eyebrow">{onBack ? <><button type="button" onClick={onBack}>ÉQUIPEMENTS</button><span>/ 1SB105</span></> : <span>ÉQUIPEMENTS / 1SB105</span>}</div>
-      <div className="hero-copy"><h1>{equipment?.name ?? 'Tapis 1SB105'}</h1></div>
+    <header className="equipment-detail-heading">
+      <RouteBreadcrumb labels={{ equipmentCode: equipmentName, componentCode: part?.name ?? (loading ? 'Chargement…' : 'Composant introuvable') }}/>
+      <div className="hero-copy"><h1>{equipmentName}</h1></div>
     </header>
     {loadError && <p className="equipment-data-notice" role="status">{loadError}</p>}
     <section className="conveyor-stage" aria-label="Vue en perspective du convoyeur">
-      <ConveyorSketch parts={parts} selectedCode={selected} onSelect={choose} detailOpen={detailOpen}/>
+      <ConveyorSketch parts={parts} selectedCode={part?.parentCode ?? selected} onSelect={choose} detailOpen={detailOpen} disabled={saving}/>
     </section>
-    <aside id="conveyor-detail" className="conveyor-detail" aria-labelledby="component-title">
-      {detailOpen ? <>
-      <div className="section-heading"><span className="section-kicker">FICHE COMPOSANT / 1SB105</span><button className="icon-button" aria-label="Fermer la fiche" onClick={() => { setDetailOpen(false); setEditing(false); setEditingComponent(null); setMessage('') }}><X size={20}/></button></div>
-      <h2 id="component-title">{editing && canWrite ? editorPart.name : part.name}</h2>
-      {editing && canWrite ? <form key={editorPart.id} onSubmit={save} className="conveyor-form">{editingComponent && <label>Nom du sous-composant<input className="form-control" name="name" maxLength="150" required defaultValue={editorPart.name}/></label>}<label>Niveau de vie estimé (%)<input className="form-control" name="life" type="number" min="0" max="100" step="0.01" required defaultValue={editorPart.life ?? ''}/></label><label>Dernier préventif<input className="form-control" name="last" type="date" defaultValue={editorPart.last}/></label><label>Prochain préventif<input className="form-control" name="next" type="date" defaultValue={editorPart.next}/></label><label>Observations<textarea className="form-control" name="note" rows="3" defaultValue={editorPart.note}/></label><button type="submit" className="primary-cta" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button type="button" className="text-button" disabled={saving} onClick={() => { setEditing(false); setEditingComponent(null) }}>Annuler</button></form> : <>
+    <aside id="conveyor-detail" className="conveyor-detail" aria-labelledby="conveyor-equipment-title">
+      <EquipmentSheetHeader code={equipmentCode} name={equipmentName} zone={equipment?.zone} titleId="conveyor-equipment-title"
+        onBack={onBack} onEdit={canWrite ? onEdit : undefined} onMove={canWrite ? onMove : undefined}
+        saving={saving} actionsDisabled={saving || loading || !!loadError}/>
+      {detailOpen && part ? <section className="equipment-selected-component" aria-labelledby="component-title">
+      <div className="section-heading"><span className="section-kicker">FICHE COMPOSANT</span><button type="button" className="icon-button" aria-label="Fermer la fiche" disabled={saving} onClick={() => choose(null)}><X size={20}/></button></div>
+      <h2 id="component-title">{part.name}</h2>
+      {editing && canWrite ? <form key={part.id} onSubmit={save} className="conveyor-form">{part.parentCode && <label>Nom du sous-composant<input className="form-control" name="name" maxLength="150" required defaultValue={part.name}/></label>}<label>Niveau de vie estimé (%)<input className="form-control" name="life" type="number" min="0" max="100" step="0.01" required defaultValue={part.life ?? ''}/></label><label>Dernier préventif<input className="form-control" name="last" type="date" defaultValue={part.last}/></label><label>Prochain préventif<input className="form-control" name="next" type="date" defaultValue={part.next}/></label><label>Observations<textarea className="form-control" name="note" rows="3" defaultValue={part.note}/></label><button type="submit" className="primary-cta" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button type="button" className="text-button" disabled={saving} onClick={() => setEditingCode(null)}>Annuler</button></form> : <>
         <div className="shift-now"><strong>{part.life === null ? '—' : `${part.life} %`}</strong><span style={{ color: status(part.life).color }}>{status(part.life).label} · Niveau de vie estimé</span><div className="progress"><i style={{ width: `${part.life ?? 0}%`, background: status(part.life).color }}/></div></div>
         <dl><dt>Dernier préventif</dt><dd>{dateLabel(part.last)}</dd><dt>Prochain préventif</dt><dd>{dateLabel(part.next)}{overdue(part) && ' · En retard'}</dd></dl>
         <p>{part.note || 'Aucune observation.'}</p>
-        {canWrite ? <button className="primary-cta" disabled={saving} onClick={() => { if (canWrite) { setEditingComponent(null); setEditing(true) } }}>Mettre à jour la fiche<Wrench size={16}/></button> : <p className="equipment-form-help">Lecture seule</p>}
-        {part.id === 'drive' && <section className="drive-subcomponents" aria-label="Sous-composants du motoréducteur">
-          <span className="section-kicker">COMPOSANTS INDIVIDUELS</span><h3>Moteur et réducteur</h3>
-          {['motor', 'reducer'].map(code => {
-            const child = driveChildren.find(component => component.id === code)
-            const configured = child?.life !== null && child?.life !== undefined
-            const details = configured ? status(child.life) : null
-            const childName = child?.name ?? subcomponentNames[code]
-            return <button type="button" className="drive-subcomponent" key={code} disabled={saving || !canWrite} aria-label={`${childName}, ${!canWrite ? 'lecture seule' : configured ? 'modifier la fiche' : 'compléter la fiche'}`} onClick={() => editChild(code)}>
-              <span className="drive-subcomponent-copy"><strong>{childName}</strong>{configured && <small className="drive-subcomponent-status" style={{ color: details.color }}>{child.life} % · {details.label}</small>}<small className={`drive-subcomponent-action ${configured ? '' : 'is-complete'}`}>{!canWrite ? 'Lecture seule' : configured ? 'Modifier la fiche' : 'Compléter la fiche'}</small></span>
-              {configured && <span className="drive-subcomponent-dates"><small>Dernier préventif · {dateLabel(child.last)}</small><small>Prochain préventif · {dateLabel(child.next)}</small></span>}
-              {configured && child.note && <span className="drive-subcomponent-note">{child.note}</span>}
-              <Wrench className="drive-subcomponent-icon" size={17} aria-hidden="true"/>
-            </button>
-          })}
-        </section>}
+        {canWrite ? <button className="primary-cta" disabled={saving} onClick={() => setEditingCode(selected)}>Mettre à jour la fiche<Wrench size={16}/></button> : <p className="equipment-form-help">Lecture seule</p>}
+        {part.id === 'drive' && <DriveComponents parts={parts} canWrite={canWrite} saving={saving} onEdit={editChild}/>}
       </>}
       <p role="status">{message}</p>
-      </> : <div className="conveyor-detail-empty"><span className="section-kicker">FICHE COMPOSANT / 1SB105</span><h2 id="component-title">Votre équipement, en détail</h2><p>Sélectionnez un point sur le convoyeur pour consulter son niveau de vie, ses observations et ses maintenances préventives.</p><Wrench size={28} strokeWidth={1}/></div>}
-      <EquipmentActions onEdit={canWrite ? onEdit : undefined} onMove={canWrite ? onMove : undefined} disabled={!canWrite || saving || loading || !!loadError}/>
+      </section> : <EquipmentComponentList records={maintenanceRecords} canWrite={canWrite} onSelect={choose}/>}
     </aside>
     <footer className="conveyor-footer"><span className="shift-label">CROQUIS TECHNIQUE · TAPIS 1SB105</span><span>{loading ? 'Chargement des fiches…' : loadError ? 'Fiches locales · Base équipements indisponible' : 'Fiches équipements · Base PostgreSQL'}</span></footer>
   </div>

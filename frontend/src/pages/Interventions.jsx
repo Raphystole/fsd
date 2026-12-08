@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import RouteBreadcrumb from '../components/RouteBreadcrumb';
+import { useRouteParams, workOrderPath } from '../data/navigation';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Edit3, Loader2, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch, apiError } from '../auth/api';
@@ -217,6 +220,12 @@ function WorkOrderEditor({
 }
 
 export default function Interventions() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { orderReference } = useRouteParams();
+  const referenceMatch = /^OT-(\d+)$/i.exec(orderReference ?? '');
+  const orderId = Number(referenceMatch?.[1]);
+  const selectedId = Number.isSafeInteger(orderId) && orderId > 0 ? orderId : null;
   const { can } = useAuth();
   const canRead = can('interventions');
   const canWrite = can('interventions', 'write');
@@ -233,9 +242,10 @@ export default function Interventions() {
   const [filters, setFilters] = useState({ status: '', category: '', priority: '', assignee_id: '', equipment_id: '' });
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [editorMode, setEditorMode] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
-  const [record, setRecord] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const editorMode = editor?.selectedId === selectedId ? editor.mode : null;
+  const [loadedRecord, setRecord] = useState(null);
+  const record = loadedRecord?.id === selectedId ? loadedRecord : null;
   const [draft, setDraft] = useState(emptyDraft);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
@@ -303,13 +313,14 @@ export default function Interventions() {
   function closePanel() {
     if (saving) return;
     saveGeneration.current += 1;
-    setSelectedId(null); setRecord(null); setNotice('');
+    navigate({ pathname: workOrderPath(), search: location.search });
+    setRecord(null); setNotice('');
     const trigger = selectedButton.current;
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }
   function closeEditor() {
     if (saving) return;
-    setEditorMode(null); setFormError(''); setConflict(false);
+    setEditor(null); setFormError(''); setConflict(false);
   }
   useEffect(() => {
     function onKeyDown(event) {
@@ -326,15 +337,15 @@ export default function Interventions() {
     if (!canRead || saving) return;
     selectedButton.current = button; setRecord(null); setNotice(''); setDetailError('');
     if (selectedId === item.id) setDetailRevision((value) => value + 1);
-    setSelectedId(item.id);
+    else navigate({ pathname: workOrderPath(item.id), search: location.search });
   }
   function createOrder() {
     if (!canWrite || saving || !optionsReady) return;
-    setDraft(emptyDraft()); setFormError(''); setConflict(false); setEditorMode('create');
+    setDraft(emptyDraft()); setFormError(''); setConflict(false); setEditor({ mode: 'create', selectedId });
   }
   function editOrder() {
     if (!canWrite || !record || saving || !optionsReady) return;
-    setDraft(toDraft(record)); setFormError(''); setConflict(false); setEditorMode('edit');
+    setDraft(toDraft(record)); setFormError(''); setConflict(false); setEditor({ mode: 'edit', selectedId });
   }
   function changeFilter(key, value) {
     if (key === 'priority' && value !== '' && !validPriority(value)) return;
@@ -356,8 +367,8 @@ export default function Interventions() {
       if (generation !== saveGeneration.current) return;
       if (!editing) selectedButton.current = newOrderButton.current;
       setRecord(data);
-      setSelectedId(data.id);
-      setEditorMode(null);
+      if (selectedId !== data.id) navigate({ pathname: workOrderPath(data.id), search: location.search });
+      setEditor(null);
       setNotice('L’ordre de travail a été enregistré.');
       setRevision((value) => value + 1);
     } catch (err) {
@@ -377,7 +388,8 @@ export default function Interventions() {
   if (!canRead) return <div className="page page-frame interventions-page"><p role="alert">Vous n’avez pas accès aux interventions.</p></div>;
 
   return <div className="page page-frame interventions-page">
-    <header className="ot-page-header"><div className="ot-breadcrumb">INTERVENTIONS</div><div className="ot-title-row"><div className="ot-hero-copy"><h1>Interventions</h1></div></div></header>
+    <header className="ot-page-header"><RouteBreadcrumb className="ot-breadcrumb" labels={{ orderReference: record?.reference }}/><div className="ot-title-row"><div className="ot-hero-copy"><h1>Interventions</h1></div></div></header>
+    {orderReference && !selectedId && <p className="ot-message ot-error" role="alert">Référence d’ordre de travail invalide.</p>}
     <div className={`ot-layout${selectedId ? ' ot-layout-open' : ''}`}>
       <section className="ot-list-section" aria-label="Liste des ordres de travail">
         <div className="ot-toolbar"><div className="ot-search"><Search size={17} /><input className="form-control" aria-label="Rechercher un ordre de travail" placeholder="Rechercher un OT…" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /></div><div className="ot-toolbar-actions">{canWrite && <button ref={newOrderButton} className="ot-button ot-button-primary" type="button" onClick={createOrder} disabled={!optionsReady || saving}><Plus size={17} /> Nouveau OT</button>}</div></div>

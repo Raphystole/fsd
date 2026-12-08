@@ -1,9 +1,20 @@
-.equipment-catalog-page { padding-bottom: 38px; }
+.equipment-catalog-page {
+  height: calc(100dvh - var(--topbar-height, 76px));
+  min-height: 380px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.equipment-catalog-header {
+  position: sticky;
+  top: var(--topbar-height, 76px);
+  z-index: 5;
+  background: var(--paper);
+}
 .equipment-catalog-heading { margin-bottom: 26px; }
 .equipment-catalog-heading .eyebrow { padding: 28px var(--page-gutter, 38px) 0; }
 .equipment-title-row { padding-inline: var(--page-gutter, 38px); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .equipment-title-row .hero-copy { padding: 24px 0 0; }
-.equipment-title-row h1, .equipment-machine-heading h1 { font-size: clamp(2rem, 3.8vw, 4rem); }
+.equipment-title-row h1 { font-size: clamp(2rem, 3.8vw, 4rem); }
 .equipment-view-switch { display: flex; padding: 3px; border: 1px solid var(--line); gap: 3px; }
 .equipment-view-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 11px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: .72rem; white-space: nowrap; }
 .equipment-view-switch button[aria-pressed=true] { background: #222925; color: #fff; }
@@ -11,24 +22,32 @@
 .equipment-count { margin-right: auto; color: var(--muted); font: .7rem 'DM Mono', monospace; white-space: nowrap; }
 .equipment-search { position: relative; display: flex; align-items: center; flex: 0 1 320px; min-width: 130px; }
 .equipment-search > svg { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
-.equipment-search .form-control { padding-left: 35px; }
+.equipment-search .form-control { padding-left: 35px; font-size: .75rem; }
 .equipment-add.primary-cta { height: 44px; min-height: 44px; flex-shrink: 0; padding-inline: 12px; font-size: .73rem; }
-.equipment-workspace { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: var(--page-gutter, 38px); align-items: stretch; }
-.equipment-workspace-main { min-width: 0; }
+.equipment-workspace {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px var(--page-gutter, 38px) 38px;
+}
+.equipment-workspace--tree {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  padding-bottom: 0;
+}
 .equipment-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
 .equipment-panel-heading .icon-button { flex-shrink: 0; }
 .equipment-machine-panel h2, .equipment-editor h2 { margin: 5px 0 10px; font-size: 1.3rem; font-weight: 500; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .equipment-machine-panel p { font-size: .77rem; line-height: 1.55; color: var(--muted); margin: 9px 0; }
-.equipment-metadata { display: grid; gap: 12px; margin: 17px 0 20px; font-size: .74rem; }
-.equipment-metadata > div { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 8px; }
-.equipment-metadata dt { color: var(--muted); }
-.equipment-metadata dd { margin: 0; overflow-wrap: anywhere; }
+.equipment-sheet-summary .equipment-sheet-title { margin: 5px 0 6px; font-size: 1.3rem; font-weight: 500; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.equipment-sheet-summary .equipment-sheet-zone { margin: 0; color: var(--muted); font-size: .77rem; line-height: 1.45; }
 .equipment-full-button { width: 100%; justify-content: space-between; min-height: 40px; font-size: .74rem; padding-inline: 12px; }
-.equipment-sheet-actions { display: grid; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.equipment-sheet-actions { display: grid; gap: 8px; margin-top: 12px; }
 .equipment-sheet-actions .outline-button { width: 100%; justify-content: space-between; gap: 10px; min-height: 38px; padding: 8px 10px; font-size: .72rem; }
 .equipment-sheet-actions .outline-button > svg { flex-shrink: 0; }
 .equipment-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-.equipment-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; padding: 12px; background: transparent; border: 1px solid var(--line); text-align: left; cursor: pointer; min-width: 0; }
+.equipment-card { width: 100%; display: flex; flex-direction: column; align-items: stretch; padding: 12px; background: transparent; border: 1px solid var(--line); text-align: left; cursor: pointer; min-width: 0; color: inherit; text-decoration: none; }
 .equipment-card:hover { border-color: #6d7b70; background: #ecefe7; }
 .equipment-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .equipment-card-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: .62rem 'DM Mono', monospace; color: var(--muted); letter-spacing: .04em; }
@@ -80,16 +99,15 @@
 .equipment-editor .text-button, .equipment-component-form .text-button { justify-self: start; }
 .equipment-editor .equipment-form-help { margin: 0; font-size: .71rem; line-height: 1.5; }
 .equipment-machine-page { height: calc(100dvh - 76px); min-height: 600px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; }
-.equipment-machine-heading { grid-column: 1; }
-.equipment-machine-heading .hero-copy { padding-bottom: 20px; }
-.equipment-machine-heading .eyebrow, .conveyor-heading .eyebrow { justify-content: flex-start; gap: 9px; }
-.equipment-machine-heading .eyebrow button, .conveyor-heading .eyebrow button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
-.equipment-machine-heading .eyebrow button:hover, .conveyor-heading .eyebrow button:hover { color: var(--ink); text-decoration: underline; }
 .equipment-machine-stage { grid-column: 1; grid-row: 2; min-height: 0; min-width: 0; margin: 20px 24px; padding: 18px; background-image: radial-gradient(circle, #cbd0c9 1px, transparent 1px); background-size: 20px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .equipment-machine-stage > svg { display: block; width: 100%; max-width: 900px; max-height: 100%; min-height: 0; }
+.equipment-sk60-stage { gap: 8px; padding: 12px; }
+.equipment-sk60-stage > svg { flex: 1 1 auto; max-width: 1120px; }
+.equipment-sk60-toggle.outline-button { align-self: flex-end; flex: 0 0 auto; min-height: 34px; padding: 6px 10px; font-size: .73rem; background: var(--paper); }
+.equipment-sk60-toggle[aria-pressed="true"] { background: #e6eddf; border-color: #64746b; }
 .fusion-stage-caption { display: grid; grid-template-columns: 1fr 1fr 1fr; width: 100%; max-width: 700px; text-align: center; gap: 10px; font: .58rem 'DM Mono', monospace; letter-spacing: .06em; color: var(--muted); }
 .equipment-machine-panel { grid-column: 2; grid-row: 1 / -1; min-width: 0; min-height: 0; overflow-y: auto; padding: 12px 18px; border-left: 1px solid var(--line); }
-.equipment-components { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
+.equipment-components, .equipment-selected-component { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
 .equipment-components h3 { font-size: .98rem; font-weight: 500; letter-spacing: -.025em; margin: 5px 0 10px; }
 .equipment-component-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-left: 3px solid #64746b; background: #f0f1ec; margin-top: 8px; text-align: left; cursor: pointer; }
 .equipment-component-button:hover { background: #e6ece2; border-color: #839580; }
@@ -112,6 +130,8 @@
   .equipment-catalog-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; }
   .equipment-title-row { align-items: flex-start; flex-direction: column; gap: 17px; }
   .equipment-title-row .hero-copy { padding-top: 20px; }
+  .equipment-view-switch { flex-wrap: wrap; max-width: 100%; }
+  .equipment-view-switch button { padding-inline: 8px; }
   .equipment-catalog-toolbar { gap: 10px; }
   .equipment-search { flex: 1 1 180px; }
   .equipment-add.primary-cta { font-size: .69rem; }
@@ -123,7 +143,6 @@
   .equipment-plan-caption { font-size: .5rem; padding-inline: 10px; }
   .equipment-plan-legend > span:last-child { margin-left: 0; flex-basis: 100%; }
   .equipment-machine-page { height: auto; min-height: calc(100dvh - 64px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
-  .equipment-machine-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; flex-wrap: wrap; }
   .equipment-machine-stage { grid-row: 2; padding: 12px; min-height: 240px; margin: 10px 16px 24px; }
   .equipment-machine-panel { grid-column: 1; grid-row: 3; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px 22px; }
   .equipment-machine-footer { grid-row: 4; flex-wrap: wrap; }

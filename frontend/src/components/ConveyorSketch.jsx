@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import EquipmentCallout from './EquipmentCallout'
+import EquipmentCallouts from './EquipmentCallout'
 
 export default function ConveyorSketch({ parts = [], selectedCode = null, onSelect, detailOpen = false, showCallouts = true, detailId = 'conveyor-detail', disabled = false, ...svgProps }) {
   const rollerClipId = useId()
@@ -176,13 +176,12 @@ export default function ConveyorSketch({ parts = [], selectedCode = null, onSele
             {prism(451, 186, 88, 16, 15, 2, 'motor-terminal-lid')}
           </g>
         </g>
-        {showCallouts && points.map(({ id, position, label: [lx, ly] }, index) => {
-          const [x, y] = project(...position)
+        {showCallouts && <EquipmentCallouts controls={detailId} disabled={disabled || typeof onSelect !== 'function'} onSelect={onSelect}
+          items={points.flatMap(({ id, position, label }, index) => {
           const item = parts.find(p => (p.id ?? p.code) === id)
-          if (!item) return null
-          return <EquipmentCallout key={id} number={index + 1} name={id === 'rollers' ? 'Rouleaux sous bande' : item.name}
-            position={[x, y]} label={[lx, ly]} life={item.life} selected={detailOpen && selectedCode === id}
-            onSelect={() => onSelect?.(id)} controls={detailId} disabled={disabled || typeof onSelect !== 'function'}/>
-        })}
+          if (!item) return []
+          return [{ code: id, number: index + 1, name: id === 'rollers' ? 'Rouleaux sous bande' : item.name,
+            position: project(...position), label, life: item.life, selected: detailOpen && selectedCode === id }]
+        })}/>}
   </svg>
 }

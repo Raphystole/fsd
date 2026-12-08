@@ -96,6 +96,35 @@ def test_conveyor_seed_has_drive_children_without_creating_equipment(structure_c
         assert db.query(Equipment).count() == 1
 
 
+def test_sk60_tree_includes_unconfigured_components_and_preserves_existing_records(structure_client):
+    client, engine = structure_client
+    equipment_id = add_equipment(engine, "SK60")
+    saved_id = uuid4()
+    with Session(engine) as db:
+        db.add(EquipmentComponent(
+            id=saved_id, equipment_id=equipment_id, code="moteur", name="Moteur suivi",
+            life=Decimal("72"), note="Contrôle effectué", sort_order=4,
+        ))
+        db.commit()
+        ensure_equipment_structure(db)
+        ensure_equipment_structure(db)
+        saved = db.get(EquipmentComponent, saved_id)
+        assert saved.life == Decimal("72")
+        assert saved.note == "Contrôle effectué"
+
+    response = client.get("/api/equipment-structure")
+    assert response.status_code == 200
+    sk60 = next(item for item in response.json() if item["id"] == str(equipment_id))
+    assert [(item["code"], item["path"]) for item in sk60["components"]] == [
+        ("tourbillon-1", ["Tourbillon 1"]),
+        ("tourbillon-2", ["Tourbillon 2"]),
+        ("reducteur-1", ["Réducteur 1"]),
+        ("reducteur-2", ["Réducteur 2"]),
+        ("moteur", ["Moteur suivi"]),
+    ]
+    assert sk60["components"][-1]["id"] == str(saved_id)
+
+
 def test_tree_http_paths_reparenting_and_preserved_condition(structure_client):
     client, engine = structure_client
     equipment_id = add_equipment(engine)

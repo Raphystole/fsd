@@ -5,6 +5,7 @@ export const equipmentKinds = [
   { value: 'knockout', label: 'Décocheuse' },
   { value: 'shotblast', label: 'Grenailleuse' },
   { value: 'sk60', label: 'SK60' },
+  { value: 'aspiration-bmd', label: 'Aspiration / dépoussiérage' },
   { value: 'fusion', label: 'Fours de fusion' },
   { value: 'holding', label: 'Four de maintien' },
   { value: 'mixer', label: 'Malaxeur' },
@@ -17,6 +18,7 @@ export const initialCatalog = [
   { code: 'KUTTNER', name: 'Décocheuse (Kuttner)', kind: 'knockout', zone: 'Décochage', plan_x: 34, plan_y: 66 },
   { code: 'GRENAILLEUSE', name: 'Grenailleuse', kind: 'shotblast', zone: 'Grenaillage', plan_x: 22, plan_y: 81 },
   { code: 'SK60', name: 'SK60', kind: 'sk60', zone: 'Sablerie', plan_x: 57, plan_y: 48 },
+  { code: 'ASPIRATION-BMD', name: 'Aspiration BMD', kind: 'aspiration-bmd', zone: '', plan_x: null, plan_y: null },
   { code: 'FUSION', name: 'Fours de fusion', kind: 'fusion', zone: 'Fusion', plan_x: 55, plan_y: 15 },
   { code: 'MAINTIEN', name: 'Four de maintien', kind: 'holding', zone: 'Fusion / maintien', plan_x: 49, plan_y: 29 },
   { code: 'MALAXEUR', name: 'Malaxeur', kind: 'mixer', zone: 'Sablerie', plan_x: 43, plan_y: 50 },
@@ -34,6 +36,20 @@ export const fusionComponents = [
   { code: 'frame-2', name: 'Châssis Four 2' },
   { code: 'vip', name: 'VIP' },
   { code: 'transformer-20kv', name: 'Transformateur 20 kV' },
+]
+
+export const sk60Components = [
+  { code: 'tourbillon-1', name: 'Tourbillon 1' },
+  { code: 'tourbillon-2', name: 'Tourbillon 2' },
+  { code: 'reducteur-1', name: 'Réducteur 1' },
+  { code: 'reducteur-2', name: 'Réducteur 2' },
+  { code: 'moteur', name: 'Moteur' },
+]
+
+export const bmdAspirationComponents = [
+  { code: 'aspiration', name: 'Filtres' },
+  { code: 'bonbonne', name: 'Bonbonne' },
+  { code: 'turbine', name: 'Turbine' },
 ]
 
 export function equipmentCondition(life) {

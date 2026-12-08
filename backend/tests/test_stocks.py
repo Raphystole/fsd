@@ -233,13 +233,18 @@ def test_oil_deletion_is_persistent_and_preserves_named_movement_history(oil_ord
     assert client.post(path + "/movements", json={"kind": "sortie", "quantity": "5.125", "note": "Sortie avant suppression"}).status_code == 201
     previous_history = client.get("/api/stocks/movements", params={"oil_id": removed["id"], "limit": 100}).json()
     assert len(previous_history) == 2
+    assert all(movement["oil_deleted"] is False for movement in previous_history)
     deleted = client.delete(path)
     assert deleted.status_code == 204 and deleted.content == b""
     assert [oil["id"] for oil in client.get("/api/stocks/oils").json()] == [retained["id"]]
     history = client.get("/api/stocks/movements", params={"oil_id": removed["id"], "limit": 100}).json()
-    assert history == previous_history
+    assert history == [{**movement, "oil_deleted": True} for movement in previous_history]
     assert all(movement["oil_name"] == "Huile retirée du suivi" for movement in history)
     assert {Decimal(movement["balance"]) for movement in history} == {Decimal("20.125"), Decimal("15")}
+    journal = client.get("/api/stocks/movements").json()
+    assert {movement["oil_id"]: movement["oil_deleted"] for movement in journal} == {
+        removed["id"]: True, retained["id"]: False,
+    }
     with Session(oil_order_env.engine) as db:
         stored = db.get(Oil, uuid.UUID(removed["id"]))
         assert stored is not None and stored.deleted_at is not None

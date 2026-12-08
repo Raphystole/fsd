@@ -1,18 +1,24 @@
 import { useEffect, useId, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, GitBranch, LayoutGrid, Map, MapPin, Plus, Search, Wrench, X } from 'lucide-react'
+import { Link, useLocation, useMatches, useNavigate, useSearchParams } from 'react-router'
+import RouteBreadcrumb from '../components/RouteBreadcrumb'
+import { equipmentPath, pagePath, useRouteParams } from '../data/navigation'
+import { ArrowLeft, ArrowUpRight, Check, GitBranch, LayoutGrid, Map, MapPin, Plus, Search, X } from 'lucide-react'
 import Conveyor from './Conveyor'
 import Fusion from './Fusion'
 import EquipmentTree from './EquipmentTree'
 import EquipmentIllustration, { EquipmentPlanSymbol } from '../components/EquipmentIllustration'
-import EquipmentActions from '../components/EquipmentActions'
+import { EquipmentComponentList, EquipmentSheetHeader } from '../components/EquipmentSheet'
 import EquipmentDialog from '../components/EquipmentDialog'
 import { useAuth } from '../auth/AuthContext'
-import { catalogApi, equipmentDescription, equipmentKinds, fusionComponents, initialCatalog, kindLabel, withConveyor } from '../data/equipmentCatalog'
+import { bmdAspirationComponents, catalogApi, equipmentDescription, equipmentKinds, initialCatalog, kindLabel, sk60Components, withConveyor } from '../data/equipmentCatalog'
 import './Equipments.css'
 
-const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : 'Non renseigné'
-const lifeStatus = value => Number(value) <= 30 ? { label: 'À traiter', color: '#c44638' } : Number(value) <= 60 ? { label: 'À surveiller', color: '#ab6b0a' } : { label: 'Bon état', color: '#208062' }
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr')
+const assemblyComponent = { code: 'main', name: 'Ensemble de la machine' }
+const illustratedComponents = {
+  sk60: [assemblyComponent, ...sk60Components],
+  'aspiration-bmd': bmdAspirationComponents,
+}
 
 function FactoryPlan({ items, selected, positioning, onSelect, onPlace }) {
   const patternId = useId()
@@ -83,38 +89,63 @@ function EquipmentEditor({ item, saving, onSave, onClose }) {
   </section>
 }
 
-function MachineDetail({ equipment, onBack, onChange, onEdit, onMove }) {
+function MachineDetail({ equipment, componentCode, onSelectComponent, onBack, onChange, onEdit, onMove }) {
   const { can } = useAuth()
   const canWrite = can('equipment', 'write')
-  const [componentCode, setComponentCode] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const definitions = equipment.kind === 'fusion' ? fusionComponents : [{ code: 'main', name: 'Ensemble de la machine' }]
-  const definition = definitions.find(item => item.code === componentCode)
+  const isTourbillon = componentCode === 'tourbillon-1' || componentCode === 'tourbillon-2'
+  const [sk60Interior, setSk60Interior] = useState(isTourbillon)
+  const isSk60 = equipment.kind === 'sk60'
+  const detailId = useId()
+  const illustrated = Object.hasOwn(illustratedComponents, equipment.kind)
+  const definitions = illustrated ? illustratedComponents[equipment.kind] : [assemblyComponent]
   const component = equipment.components?.find(item => item.code === componentCode)
+  const definition = definitions.find(item => item.code === componentCode) ?? component
+  function selectComponent(code) {
+    if (saving) return
+    onSelectComponent(code)
+    setError('')
+    setMessage('')
+    if (isSk60 && (code === 'tourbillon-1' || code === 'tourbillon-2')) setSk60Interior(true)
+  }
   async function save(event) {
     event.preventDefault()
-    if (!canWrite || saving) return
+    if (!canWrite || saving || !definition) return
     const form = Object.fromEntries(new FormData(event.currentTarget))
     setSaving(true); setError(''); setMessage('')
     try {
-      const updated = await catalogApi(`/${encodeURIComponent(equipment.code)}/components/${componentCode}`, 'PUT', {
+      const updated = await catalogApi(`/${encodeURIComponent(equipment.code)}/components/${encodeURIComponent(componentCode)}`, 'PUT', {
         name: definition.name, life: form.life === '' ? null : Number(form.life),
         last: form.last || null, next: form.next || null, note: form.note,
-        sort_order: definitions.findIndex(item => item.code === componentCode),
+        sort_order: component?.sort_order ?? definitions.findIndex(item => item.code === componentCode),
       })
-      onChange(updated); setComponentCode(null); setMessage('Fiche enregistrée.')
+      onChange(updated); onSelectComponent(null); setMessage('Fiche enregistrée.')
     } catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
   return <div className="page page-frame equipment-machine-page">
-    <header className="equipment-machine-heading"><div className="eyebrow"><button onClick={onBack}>ÉQUIPEMENTS</button><span>/ {equipment.name.toLocaleUpperCase('fr')}</span></div><div className="hero-copy"><h1>{equipment.name}</h1></div></header>
-    <section className="equipment-machine-stage" aria-label={`Dessin de ${equipment.name}`}><EquipmentIllustration kind={equipment.kind} detailed/></section>
-    <aside className="equipment-machine-panel">
-      <div className="equipment-panel-heading"><span className="section-kicker">FICHE ÉQUIPEMENT / {equipment.code}</span><button className="icon-button" onClick={onBack} aria-label="Retour aux équipements"><X size={18}/></button></div>
-      {definition ? <>
-        <h2>{definition.name}</h2>
+    <header className="equipment-detail-heading"><RouteBreadcrumb labels={{ equipmentCode: equipment.name, componentCode: definition?.name ?? 'Composant introuvable' }}/><div className="hero-copy"><h1>{equipment.name}</h1></div></header>
+    <section className={`equipment-machine-stage${isSk60 ? ' equipment-sk60-stage' : ''}`} aria-label={`Dessin de ${equipment.name}`}>
+      {isSk60 && (
+        <button type="button" className="outline-button equipment-sk60-toggle" aria-pressed={sk60Interior}
+          onClick={() => setSk60Interior(interior => !interior)}>Vue en coupe</button>
+      )}
+      <EquipmentIllustration kind={equipment.kind} detailed {...(illustrated ? {
+        ...(isSk60 ? { interior: sk60Interior } : {}),
+        components: equipment.components,
+        selectedCode: componentCode,
+        onSelect: selectComponent,
+        detailId,
+        disabled: saving,
+      } : {})}/>
+    </section>
+    <aside className="equipment-machine-panel" id={detailId} aria-labelledby={`${detailId}-title`}>
+      <EquipmentSheetHeader code={equipment.code} name={equipment.name} zone={equipmentDescription(equipment)} titleId={`${detailId}-title`}
+        onBack={onBack} onEdit={canWrite ? onEdit : undefined} onMove={canWrite ? onMove : undefined} saving={saving}/>
+      {definition ? <section className="equipment-selected-component" aria-labelledby={`${detailId}-component`}>
+        <h2 id={`${detailId}-component`}>{definition.name}</h2>
         {!canWrite && <p className="equipment-form-help">Lecture seule</p>}
         <form className="equipment-component-form" key={componentCode} onSubmit={save}><fieldset disabled={saving || !canWrite}>
           <label>Niveau de vie estimé (%)<input className="form-control" name="life" type="number" min="0" max="100" step="0.01" defaultValue={component?.life ?? ''}/></label>
@@ -122,23 +153,9 @@ function MachineDetail({ equipment, onBack, onChange, onEdit, onMove }) {
           <label>Prochain préventif<input className="form-control" name="next" type="date" defaultValue={component?.next ?? ''}/></label>
           <label>Observations<textarea className="form-control" name="note" maxLength="2000" rows="3" defaultValue={component?.note ?? ''}/></label>
           {canWrite && <button className="primary-cta" type="submit">{saving ? 'Enregistrement…' : 'Enregistrer'}<Check size={16}/></button>}
-        </fieldset><button type="button" className="text-button" onClick={() => { setComponentCode(null); setError('') }}>{canWrite ? 'Annuler' : 'Retour à la fiche'}</button></form>
-      </> : <>
-        <h2>{equipment.name}</h2><p>{equipmentDescription(equipment)}</p>
-        <dl className="equipment-metadata"><div><dt>Repère</dt><dd>{equipment.code}</dd></div><div><dt>Zone</dt><dd>{equipment.zone || 'Non renseignée'}</dd></div></dl>
-        <section className="equipment-components"><span className="section-kicker">SUIVI DE MAINTENANCE</span><h3>{equipment.kind === 'fusion' ? 'Fours, aspirations et basculement' : 'Fiche de maintenance'}</h3>
-          {definitions.map(item => {
-            const record = equipment.components?.find(child => child.code === item.code)
-            const configured = record?.life !== null && record?.life !== undefined
-            const status = configured ? lifeStatus(record.life) : null
-            return <button className="equipment-component-button" key={item.code} onClick={() => { setComponentCode(item.code); setError(''); setMessage('') }}>
-              <span><strong>{item.name}</strong>{configured && <small style={{ color: status.color }}>{Number(record.life)} % · {status.label}</small>}{record && <small>Préventif · {dateLabel(record.next)}</small>}<small>{!canWrite ? 'Consulter la fiche' : record ? 'Modifier la fiche' : 'Compléter la fiche'}</small></span><Wrench size={17}/>
-            </button>
-          })}
-        </section>
-      </>}
+        </fieldset><button type="button" className="text-button" disabled={saving} onClick={() => selectComponent(null)}>{canWrite ? 'Annuler' : 'Retour à la fiche'}</button></form>
+      </section> : <EquipmentComponentList definitions={definitions} records={equipment.components} canWrite={canWrite} onSelect={selectComponent}/>}
       {error && <p className="equipment-error" role="alert">{error}</p>}<p className="equipment-message" role="status">{message}</p>
-      <EquipmentActions onEdit={canWrite ? onEdit : undefined} onMove={canWrite ? onMove : undefined} disabled={!canWrite || saving}/>
     </aside>
     <footer className="equipment-machine-footer"><button className="text-button" onClick={onBack}><ArrowLeft size={15}/>Retour au parc</button><span>{equipment.kind === 'fusion' ? '2 FOURS À INDUCTION · ASPIRATIONS · BASCULEMENT' : kindLabel(equipment.kind).toLocaleUpperCase('fr')}</span></footer>
   </div>
@@ -146,14 +163,22 @@ function MachineDetail({ equipment, onBack, onChange, onEdit, onMove }) {
 
 export default function Equipments() {
   const { can } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const matches = useMatches()
+  const { equipmentCode: openedCode, componentCode, treeEquipment, treeComponent } = useRouteParams()
+  const [query, setQuery] = useSearchParams()
+  const isTree = matches.some(match => match.handle?.view === 'tree')
+  const view = isTree ? 'tree' : query.get('vue') === 'plan' ? 'plan' : 'grid'
+  const search = query.get('q') ?? ''
   const canRead = can('equipment')
   const canWrite = can('equipment', 'write')
   const [items, setItems] = useState([])
-  const [view, setView] = useState('grid')
-  const [search, setSearch] = useState('')
-  const [openedCode, setOpenedCode] = useState(null)
-  const [editor, setEditor] = useState(null)
-  const [positioning, setPositioning] = useState(null)
+  const [treeLabels, setTreeLabels] = useState({})
+  const [editorState, setEditor] = useState(null)
+  const [positioningState, setPositioning] = useState(null)
+  const editor = editorState?.pathname === location.pathname ? editorState : null
+  const positioning = positioningState?.pathname === location.pathname ? positioningState.item : null
   const [loading, setLoading] = useState(true)
   const [apiReady, setApiReady] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -183,13 +208,40 @@ export default function Equipments() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [canRead, canWrite])
+  useEffect(() => {
+    if (openedCode) window.scrollTo(0, 0)
+  }, [openedCode])
   const opened = items.find(item => item.code === openedCode)
   const visible = items.filter(item => normalize(`${item.name} ${item.code} ${item.zone} ${kindLabel(item.kind)}`).includes(normalize(search)))
   const unplaced = visible.filter(item => item.plan_x === null || item.plan_y === null)
   function updateEquipment(updated) { setItems(current => current.map(item => item.code === updated.code ? updated : item)) }
-  function openSheet(code) { setOpenedCode(code); setEditor(null); setPositioning(null); setMessage(''); window.scrollTo(0, 0) }
-  function back() { setOpenedCode(null); setEditor(null); setMessage(''); load() }
-  function openEditor(item) { if (canWrite) { setEditor({ item }); setError(''); setMessage('') } }
+  function setView(nextView) {
+    const next = new URLSearchParams(query)
+    if (nextView === 'plan') next.set('vue', 'plan')
+    else next.delete('vue')
+    navigate({ pathname: nextView === 'tree' ? pagePath('equipment', 'arborescence') : pagePath('equipment'), search: next.toString() })
+    setPositioning(null)
+  }
+  function setSearch(value) {
+    const next = new URLSearchParams(query)
+    if (value) next.set('q', value)
+    else next.delete('q')
+    setQuery(next, { replace: true })
+  }
+  function sheetLocation(code) { return { pathname: equipmentPath(code), search: location.search } }
+  const sheetState = { fromTree: isTree }
+  function openSheet(code) {
+    navigate(sheetLocation(code), { state: sheetState })
+    setEditor(null); setPositioning(null); setMessage('')
+  }
+  function selectComponent(code) {
+    navigate({ pathname: equipmentPath(openedCode, code), search: location.search }, { state: location.state })
+  }
+  function back() {
+    navigate({ pathname: location.state?.fromTree ? pagePath('equipment', 'arborescence') : pagePath('equipment'), search: location.search })
+    setEditor(null); setMessage(''); load()
+  }
+  function openEditor(item) { if (canWrite) { setEditor({ item, pathname: location.pathname }); setError(''); setMessage('') } }
   function closeEditor() { if (!saving) { setEditor(null); setError('') } }
   function closePositioning() { if (!saving) { setPositioning(null); setError('') } }
   async function saveEquipment(event) {
@@ -203,7 +255,8 @@ export default function Equipments() {
         ...form, plan_x: item?.plan_x ?? null, plan_y: item?.plan_y ?? null,
       })
       setItems(current => item ? current.map(record => record.code === saved.code ? saved : record) : [...current, saved])
-      setOpenedCode(saved.code); setEditor(null); setMessage('Équipement enregistré.')
+      if (openedCode !== saved.code) navigate(sheetLocation(saved.code), { state: sheetState })
+      setEditor(null); setMessage('Équipement enregistré.')
     } catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
@@ -217,26 +270,40 @@ export default function Equipments() {
     finally { setSaving(false) }
   }
   const sheetActions = {
+    componentCode,
+    onSelectComponent: selectComponent,
     onEdit: canWrite && apiReady ? () => openEditor(opened) : undefined,
-    onMove: canWrite && apiReady ? () => { if (canWrite) { setPositioning(opened); setError(''); setMessage('') } } : undefined,
+    onMove: canWrite && apiReady ? () => { setPositioning({ item: opened, pathname: location.pathname }); setError(''); setMessage('') } : undefined,
   }
   let content
   if (opened?.code === '1SB105') content = <Conveyor equipment={opened} onBack={back} {...sheetActions}/>
   else if (opened?.kind === 'fusion') content = <Fusion key={opened.code} equipment={opened} onBack={back} onChange={updateEquipment} {...sheetActions}/>
   else if (opened) content = <MachineDetail key={opened.code} equipment={opened} onBack={back} onChange={updateEquipment} {...sheetActions}/>
+  else if (openedCode) content = <section className="page page-frame">
+    <RouteBreadcrumb/>
+    {loading ? <p role="status">Chargement de la fiche équipement…</p> : <>
+      <h1>{error ? 'Fiche équipement indisponible' : 'Équipement introuvable'}</h1>
+      {error && <p role="alert">{error}</p>}
+      <button className="text-button" type="button" onClick={back}>Retour aux équipements</button>
+    </>}
+  </section>
   else content = <div className="page page-frame equipment-catalog-page">
-    <header className="equipment-catalog-heading"><div className="eyebrow"><span>ÉQUIPEMENTS</span></div><div className="equipment-title-row"><div className="hero-copy"><h1>Équipements</h1></div><div className="equipment-view-switch" role="group" aria-label="Affichage des équipements"><button aria-pressed={view === 'plan'} onClick={() => setView('plan')}><Map size={15}/>Vue usine</button><button aria-pressed={view === 'grid'} onClick={() => { setView('grid'); setPositioning(null) }}><LayoutGrid size={15}/>Vue grille</button><button aria-pressed={view === 'tree'} onClick={() => { setView('tree'); setPositioning(null) }}><GitBranch size={15}/>Arborescence</button></div></div></header>
-    <div className="equipment-catalog-toolbar"><span className="equipment-count">{loading ? 'Chargement…' : `${items.length} équipement${items.length === 1 ? '' : 's'}`}</span><label className="equipment-search"><Search size={16}/><input className="form-control" type="search" aria-label="Rechercher un équipement" placeholder="Machine, tapis, repère, atelier…" value={search} onChange={event => setSearch(event.target.value)}/></label>{canWrite && <button className="primary-cta equipment-add" disabled={loading || saving || !apiReady} onClick={() => openEditor(null)}><Plus size={16}/>Ajouter un équipement</button>}</div>
-    {error && <div className="equipment-error equipment-catalog-notice" role="alert">{error}<button className="text-button" disabled={loading || saving} onClick={load}>Réessayer</button></div>}
-    {message && <p className="equipment-message equipment-catalog-notice" role="status">{message}</p>}
-    <div className="equipment-workspace"><div className="equipment-workspace-main">
+    <header className="equipment-catalog-header">
+      <div className="equipment-catalog-heading"><RouteBreadcrumb labels={treeLabels}/><div className="equipment-title-row"><div className="hero-copy"><h1>Équipements</h1></div><div className="equipment-view-switch" role="group" aria-label="Affichage des équipements"><button aria-pressed={view === 'plan'} onClick={() => setView('plan')}><Map size={15}/>Vue usine</button><button aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={15}/>Vue grille</button><button aria-pressed={view === 'tree'} onClick={() => setView('tree')}><GitBranch size={15}/>Arborescence</button></div></div></div>
+      <div className="equipment-catalog-toolbar"><span className="equipment-count">{loading ? 'Chargement…' : `${items.length} équipement${items.length === 1 ? '' : 's'}`}</span><label className="equipment-search"><Search size={16}/><input className="form-control" type="search" aria-label="Rechercher un équipement" placeholder="Machine, tapis, repère, atelier…" value={search} onChange={event => setSearch(event.target.value)}/></label>{canWrite && <button className="primary-cta equipment-add" disabled={loading || saving || !apiReady} onClick={() => openEditor(null)}><Plus size={16}/>Ajouter un équipement</button>}</div>
+      {error && <div className="equipment-error equipment-catalog-notice" role="alert">{error}<button className="text-button" disabled={loading || saving} onClick={load}>Réessayer</button></div>}
+      {message && <p className="equipment-message equipment-catalog-notice" role="status">{message}</p>}
+    </header>
+    <div key={view} className={`equipment-workspace${view === 'tree' ? ' equipment-workspace--tree' : ''}`}>
       {loading && !items.length ? <div className="equipment-loading" role="status">Chargement du parc équipements…</div> : <>
-        {view === 'tree' ? <EquipmentTree canEdit={canWrite && apiReady} onOpenEquipment={openSheet} search={search}/> : view === 'plan' ? <><FactoryPlan items={visible} selected={null} positioning={null} onSelect={openSheet}/>{unplaced.length > 0 && <section className="equipment-unplaced"><span className="section-kicker">À POSITIONNER SUR LE PLAN</span><div>{unplaced.map(item => <button className="outline-button" key={item.code} onClick={() => openSheet(item.code)}><MapPin size={15}/>{item.name}</button>)}</div></section>}</> : <div className="equipment-grid">{visible.map(item => <button className="equipment-card" key={item.code} onClick={() => openSheet(item.code)} aria-label={`Ouvrir la fiche de ${item.name}`}>
+        {view === 'tree' ? <EquipmentTree canEdit={canWrite && apiReady} onOpenEquipment={openSheet} search={search}
+          treeEquipment={treeEquipment} treeComponent={treeComponent} onLabelsChange={setTreeLabels}/>
+          : view === 'plan' ? <><FactoryPlan items={visible} selected={null} positioning={null} onSelect={openSheet}/>{unplaced.length > 0 && <section className="equipment-unplaced"><span className="section-kicker">À POSITIONNER SUR LE PLAN</span><div>{unplaced.map(item => <button className="outline-button" key={item.code} onClick={() => openSheet(item.code)}><MapPin size={15}/>{item.name}</button>)}</div></section>}</> : <div className="equipment-grid">{visible.map(item => <Link className="equipment-card" key={item.code} to={sheetLocation(item.code)} state={sheetState} aria-label={`Ouvrir la fiche de ${item.name}`}>
           <span className="equipment-card-code">{item.code}<ArrowUpRight size={16}/></span><EquipmentIllustration kind={item.kind} equipmentCode={item.code}/><span className="equipment-card-name">{item.name}</span><span className="equipment-card-zone">{item.zone || kindLabel(item.kind)}</span>{item.kind === 'fusion' && <span className="equipment-card-note">2 fours à induction · basculement hydraulique</span>}
-        </button>)}</div>}
+        </Link>)}</div>}
         {view !== 'tree' && !visible.length && <p className="equipment-no-results">Aucun équipement ne correspond à votre recherche.</p>}
       </>}
-    </div></div>
+    </div>
   </div>
   return <>{content}
     {canWrite && editor && <EquipmentDialog labelledBy="equipment-editor-title" disabled={saving} onClose={closeEditor}>

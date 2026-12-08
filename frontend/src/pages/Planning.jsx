@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import RouteBreadcrumb from '../components/RouteBreadcrumb';
 import { useAuth } from '../auth/AuthContext';
 import { apiError, apiFetch } from '../auth/api';
 import PlanningTeamDialog from './PlanningTeamDialog';
@@ -44,12 +46,17 @@ function DefaultHours({ person, day }) {
 
 export default function Planning() {
   const { can } = useAuth();
+  const [query, setQuery] = useSearchParams();
+  const requestedWeek = query.get('semaine');
   const canEdit = can('planning', 'write');
   const [people, setPeople] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [teamOpen, setTeamOpen] = useState(false);
-  const [monday, setMonday] = useState(() => weekMonday(parisToday()));
+  const monday = useMemo(() => {
+    const date = new Date(`${requestedWeek}T12:00:00`);
+    return dateKey(date) === requestedWeek ? weekMonday(date) : weekMonday(parisToday());
+  }, [requestedWeek]);
 
   const [loadAttempt, setLoadAttempt] = useState(0);
 
@@ -85,12 +92,18 @@ export default function Planning() {
   const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
   const weekLabel = `${shortDate.format(days[0])} – ${shortDate.format(days[6])} ${days[6].getFullYear()}`;
 
+  function setMonday(date) {
+    const next = new URLSearchParams(query);
+    const key = dateKey(date);
+    if (key === dateKey(weekMonday(parisToday()))) next.delete('semaine');
+    else next.set('semaine', key);
+    setQuery(next);
+  }
+
   function moveWeek(direction) {
-    setMonday(previous => {
-      const next = new Date(previous);
-      next.setDate(next.getDate() + direction * 7);
-      return next;
-    });
+    const next = new Date(monday);
+    next.setDate(next.getDate() + direction * 7);
+    setMonday(next);
   }
 
   function upsert(saved) {
@@ -104,7 +117,7 @@ export default function Planning() {
     <section className="page page-frame planning-page" aria-labelledby="planning-title">
       <header className="planning-header">
         <div>
-          <p className="planning-eyebrow">Organisation des équipes</p>
+          <RouteBreadcrumb className="planning-eyebrow"/>
           <h1 id="planning-title">Planning des équipes</h1>
           <p className="planning-description">Horaires par défaut</p>
         </div>

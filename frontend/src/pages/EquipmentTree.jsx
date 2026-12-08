@@ -1,16 +1,45 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { pagePath } from '../data/navigation';
 import { apiError, apiFetch } from '../auth/api';
 import './EquipmentTree.css';
 
 const ROOT = '/api/equipment-structure';
 
+function normalize(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
+}
+
+function matchingBranch(equipment, terms) {
+  const equipmentText = normalize(`${equipment.code} ${equipment.name}`);
+  if (terms.every(term => equipmentText.includes(term))) {
+    return [{ equipment, matchesOnly: false }];
+  }
+
+  const byId = new Map(equipment.components.map(node => [node.id, node]));
+  const visibleIds = new Set();
+  for (const node of equipment.components) {
+    const path = normalize([node.code, ...(node.path ?? [node.name])].join(' '));
+    if (!terms.every(term => equipmentText.includes(term) || path.includes(term))) continue;
+
+    let ancestor = node;
+    while (ancestor && !visibleIds.has(ancestor.id)) {
+      visibleIds.add(ancestor.id);
+      ancestor = byId.get(ancestor.parent_id);
+    }
+  }
+
+  if (!visibleIds.size) return [];
+  return [{ equipment: { ...equipment, components: equipment.components.filter(node => visibleIds.has(node.id)) }, matchesOnly: true }];
+}
+
 function TreeNode({ node, childrenByParent, collapsed, onToggle, selectedId, onSelect }) {
   const children = childrenByParent.get(node.id) || [];
-  const expanded = !collapsed.has(node.id);
+  const expanded = !onToggle || !collapsed.has(node.id);
   return (
     <li>
       <div className="equipment-tree__row">
-        {children.length > 0 ? (
+        {children.length > 0 && onToggle ? (
           <button type="button" className="equipment-tree__toggle" aria-expanded={expanded}
             aria-label={`${expanded ? 'Replier' : 'Déplier'} ${node.name}`} onClick={() => onToggle(node.id)}>
             {expanded ? '▾' : '▸'}
@@ -52,15 +81,18 @@ function EquipmentBranch({ equipment, collapsed, onToggle, selectedId, onSelect,
   );
 }
 
-export default function EquipmentTree({ canEdit = false, onOpenEquipment, search = '' }) {
+export default function EquipmentTree({ canEdit = false, onOpenEquipment, search = '', treeEquipment, treeComponent, onLabelsChange }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const formId = useId();
+  const detailPanel = useRef(null);
   const [equipments, setEquipments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [selection, setSelection] = useState(null);
   const [collapsed, setCollapsed] = useState(new Set());
-  const [mode, setMode] = useState(null);
+  const [editor, setMode] = useState(null);
+  const mode = editor?.pathname === location.pathname ? editor.mode : null;
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
   const [saving, setSaving] = useState(false);
@@ -90,8 +122,19 @@ export default function EquipmentTree({ canEdit = false, onOpenEquipment, search
     return () => { active = false; };
   }, []);
 
-  const equipment = equipments.find(item => item.id === selection?.equipmentId);
-  const component = equipment?.components.find(item => item.id === selection?.componentId);
+  const equipment = equipments.find(item => item.code === treeEquipment);
+  const component = equipment?.components.find(item => item.id === treeComponent);
+  const selection = equipment ? { equipmentId: equipment.id, componentId: component?.id } : null;
+  const equipmentName = equipment?.name;
+  const componentName = component?.name;
+  useEffect(() => {
+    onLabelsChange({ treeEquipment: equipmentName, treeComponent: componentName });
+  }, [equipmentName, componentName, onLabelsChange]);
+
+  function showSelection(code, id) {
+    const segments = id ? [code, 'composants', id] : [code];
+    navigate({ pathname: pagePath('equipment', 'arborescence', ...segments), search: location.search });
+  }
   const invalidParents = useMemo(() => {
     const result = new Set();
     if (mode !== 'edit' || !component || !equipment) return result;
@@ -111,7 +154,9 @@ export default function EquipmentTree({ canEdit = false, onOpenEquipment, search
 
   function select(equipmentId, componentId = null) {
     if (saving) return;
-    setSelection({ equipmentId, componentId });
+    detailPanel.current?.scrollTo(0, 0);
+    const code = equipments.find(item => item.id === equipmentId)?.code;
+    if (code) showSelection(code, componentId);
     setMode(null);
     setMessage('');
     setError('');
@@ -119,7 +164,7 @@ export default function EquipmentTree({ canEdit = false, onOpenEquipment, search
 
   function startForm(nextMode) {
     if (!canEdit || saving) return;
-    setMode(nextMode);
+    setMode({ mode: nextMode, pathname: location.pathname });
     setName(nextMode === 'edit' ? component.name : '');
     setParentId(nextMode === 'edit' ? component.parent_id || '' : component?.id || '');
     setError('');
@@ -141,7 +186,7 @@ export default function EquipmentTree({ canEdit = false, onOpenEquipment, search
       if (!response.ok) throw new Error(await apiError(response, 'Impossible d’enregistrer le composant.'));
       const saved = await response.json();
       await load();
-      setSelection({ equipmentId: equipment.id, componentId: saved.id });
+      if (saved.id !== treeComponent) showSelection(equipment.code, saved.id);
       setCollapsed(previous => {
         const next = new Set(previous);
         equipment.components.forEach(item => next.delete(item.id));
@@ -157,23 +202,23 @@ export default function EquipmentTree({ canEdit = false, onOpenEquipment, search
   }
 
   if (loading) return <p role="status">Chargement de l’arborescence…</p>;
-  const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
-  const visible = equipments.filter(item => normalize([item.code, item.name, ...item.components.map(node => node.name)].join(' ')).includes(normalize(search.trim())));
+  const terms = normalize(search).trim().split(/\s+/).filter(Boolean);
+  const visible = equipments.flatMap(item => matchingBranch(item, terms));
   return (
     <div className="equipment-tree">
-      <section className="equipment-tree__panel" aria-label="Arborescence des équipements">
+      <section className="equipment-tree__panel" aria-label="Arborescence des équipements" tabIndex={0}>
         <h2>Arborescence</h2>
         {equipments.length === 0 && <p className="equipment-tree__status">Aucun équipement enregistré.</p>}
         {equipments.length > 0 && !visible.length && <p className="equipment-tree__status">Aucun équipement ne correspond à votre recherche.</p>}
-        {visible.map(item => <EquipmentBranch key={item.id} equipment={item} collapsed={collapsed}
-          onToggle={id => setCollapsed(previous => {
+        {visible.map(({ equipment: item, matchesOnly }) => <EquipmentBranch key={matchesOnly ? `${item.id}:${terms.join(' ')}` : item.id} equipment={item} collapsed={collapsed}
+          onToggle={matchesOnly ? undefined : id => setCollapsed(previous => {
             const next = new Set(previous);
             if (next.has(id)) next.delete(id); else next.add(id);
             return next;
           })} selectedId={selection?.componentId || selection?.equipmentId}
           onSelect={select} onSelectEquipment={id => select(id)} />)}
       </section>
-      <section className="equipment-tree__panel" aria-label="Détail du composant">
+      <section className="equipment-tree__panel" aria-label="Détail du composant" ref={detailPanel} tabIndex={0}>
         {error && <p role="alert" className="equipment-tree__error">{error}</p>}
         {message && <p role="status" className="equipment-tree__status">{message}</p>}
         {!equipment ? <p>Sélectionnez un équipement ou un composant pour consulter sa fiche et son emplacement.</p> : <>

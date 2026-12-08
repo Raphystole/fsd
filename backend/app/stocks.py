@@ -51,6 +51,10 @@ class OilMovement(Base):
     def oil_name(self):
         return self.oil.name
 
+    @property
+    def oil_deleted(self) -> bool:
+        return self.oil.deleted_at is not None
+
 
 class RawMaterial(Base):
     __tablename__ = "stock_raw_materials"
@@ -122,6 +126,7 @@ class MovementRead(MovementCreate):
     balance: Decimal
     created_at: datetime
     oil_name: str
+    oil_deleted: bool
 
 
 class RawMaterialFields(BaseModel):

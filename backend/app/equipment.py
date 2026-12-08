@@ -166,6 +166,7 @@ CATALOG_EQUIPMENT = (
     dict(code="DISA", name="DISA", kind="disa", zone="Moulage", plan_x=34, plan_y=16),
     dict(code="KUTTNER", name="Décocheuse (Kuttner)", kind="knockout", zone="Décochage", plan_x=34, plan_y=66),
     dict(code="GRENAILLEUSE", name="Grenailleuse", kind="shotblast", zone="Grenaillage", plan_x=22, plan_y=81),
+    dict(code="ASPIRATION-BMD", name="Aspiration BMD", kind="aspiration-bmd", zone="", plan_x=None, plan_y=None),
     dict(code="SK60", name="SK60", kind="sk60", zone="Sablerie", plan_x=57, plan_y=48),
     dict(code="FUSION", name="Fours Fusion", kind="fusion", zone="Fusion", plan_x=55, plan_y=15),
     dict(code="MAINTIEN", name="Four Maintien", kind="holding", zone="Fusion", plan_x=49, plan_y=29),

@@ -37,7 +37,7 @@ def test_catalog_initialization_is_idempotent_and_preserves_existing_records(cli
     first = client.post("/api/equipments/catalog/initialize")
     assert first.status_code == 200
     records = {equipment["code"]: equipment for equipment in first.json()}
-    assert set(records) == {"DISA", "KUTTNER", "GRENAILLEUSE", "SK60", "FUSION", "MAINTIEN", "MALAXEUR"}
+    assert set(records) == {"DISA", "KUTTNER", "GRENAILLEUSE", "ASPIRATION-BMD", "SK60", "FUSION", "MAINTIEN", "MALAXEUR"}
     assert records["DISA"]["name"] == "DISA existante"
     assert records["DISA"]["zone"] == "Zone corrigée"
     assert (records["DISA"]["plan_x"], records["DISA"]["plan_y"]) == (31, 19)
@@ -47,8 +47,63 @@ def test_catalog_initialization_is_idempotent_and_preserves_existing_records(cli
     assert len(records["FUSION"]["components"]) == 12
     assert all(part["life"] is None for part in records["FUSION"]["components"])
     assert next(part for part in records["FUSION"]["components"] if part["code"] == "furnace-1")["parent_code"] == "four-1"
+    aspiration = records["ASPIRATION-BMD"]
+    assert aspiration["name"] == "Aspiration BMD"
+    assert aspiration["kind"] == "aspiration-bmd"
+    assert aspiration["zone"] == ""
+    assert aspiration["plan_x"] is None and aspiration["plan_y"] is None
+    assert [(part["code"], part["name"], part["parent_code"], part["life"]) for part in aspiration["components"]] == [
+        ("aspiration", "Filtres", None, None),
+        ("turbine", "Turbine", None, None),
+        ("bonbonne", "Bonbonne", None, None),
+    ]
     assert client.post("/api/equipments/catalog/initialize").json() == first.json()
     assert client.get("/api/equipments/1SB105").status_code == 404
+
+
+def test_aspiration_bmd_default_rename_preserves_component_data_and_custom_names(client):
+    assert client.post("/api/equipments/catalog/initialize").status_code == 200
+    equipment_url = "/api/equipments/ASPIRATION-BMD"
+    component_url = f"{equipment_url}/components/aspiration"
+    payload = {"name": "Aspiration", "life": "72.50", "note": "Observation à conserver"}
+    saved = client.put(component_url, json=payload)
+    assert saved.status_code == 200
+    previous_component = next(part for part in saved.json()["components"] if part["code"] == "aspiration")
+
+    assert client.post("/api/equipments/catalog/initialize").status_code == 200
+    components = client.get(equipment_url).json()["components"]
+    assert next(part for part in components if part["code"] == "aspiration") == {
+        **previous_component, "name": "Filtres",
+    }
+
+    assert client.put(component_url, json={**payload, "name": "Filtres principaux"}).status_code == 200
+    assert client.post("/api/equipments/catalog/initialize").status_code == 200
+    components = client.get(equipment_url).json()["components"]
+    assert next(part for part in components if part["code"] == "aspiration")["name"] == "Filtres principaux"
+
+
+def test_legacy_bmd_chimney_is_removed_without_deleting_children_or_orders(client):
+    client.post("/api/equipments/catalog/initialize").raise_for_status()
+    equipment_url = "/api/equipments/ASPIRATION-BMD"
+    legacy = client.put(f"{equipment_url}/components/cheminee", json={"name": "Cheminée"}).raise_for_status().json()
+    chimney = next(part for part in legacy["components"] if part["code"] == "cheminee")
+    tree_url = f"/api/equipment-structure/{legacy['id']}/components"
+    child = client.post(tree_url, json={"name": "Capteur", "parent_id": chimney["id"]}).raise_for_status().json()
+    order = client.post("/api/work-orders", json={
+        "title": "Contrôler le débit", "priority": 2,
+        "equipment_id": legacy["id"], "component_id": chimney["id"],
+    }).raise_for_status().json()
+
+    client.post("/api/equipments/catalog/initialize").raise_for_status()
+
+    tree = client.get("/api/equipment-structure").raise_for_status().json()
+    bmd = next(entry for entry in tree if entry["id"] == legacy["id"])
+    assert {part["code"] for part in bmd["components"]} == {"aspiration", "turbine", "bonbonne", child["code"]}
+    assert next(part for part in bmd["components"] if part["id"] == child["id"])["parent_id"] is None
+    kept_order = client.get(f"/api/work-orders/{order['id']}").raise_for_status().json()
+    assert kept_order["target_path"] == ["Aspiration BMD"]
+    assert kept_order["title"] == order["title"]
+    assert kept_order["component_id"] is None
 
 
 def test_legacy_conveyor_import_keeps_components_and_receives_layout(client):

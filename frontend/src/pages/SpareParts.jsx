@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { stockPath } from '../data/navigation'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { MAX_PART_QUANTITY, partConditions, partLabel, sparePartsRequest, stockPartsPath } from '../data/spareParts'
@@ -21,12 +23,14 @@ function StockFields({ initial }) {
   </>
 }
 
-export default function SpareParts() {
+export default function SpareParts({ selectedId, onSelectedItemChange }) {
   const { can } = useAuth()
+  const navigate = useNavigate()
   const canWrite = can('stocks.maintenance', 'write')
   const [parts, setParts] = useState(null)
   const [search, setSearch] = useState('')
-  const [form, setForm] = useState(null)
+  const [editor, setForm] = useState(null)
+  const form = editor?.part?.id === selectedId ? editor : null
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
@@ -42,7 +46,13 @@ export default function SpareParts() {
     return () => controller.abort()
   }, [revision])
 
+  const selectedPart = parts?.find(part => part.id === selectedId)
+  useEffect(() => {
+    if (selectedPart) onSelectedItemChange({ id: selectedPart.id, name: selectedPart.name, area: 'maintenance' })
+  }, [selectedPart, onSelectedItemChange])
+
   function openForm(mode, part) {
+    if (part?.id !== selectedId) navigate(stockPath('maintenance', part?.id))
     setError('')
     setNotice('')
     setForm({ mode, part })
@@ -70,6 +80,7 @@ export default function SpareParts() {
       const saved = await sparePartsRequest(...request)
       setParts(current => [...current.filter(part => part.id !== saved.id), saved]
         .sort((a, b) => a.name.localeCompare(b.name, 'fr')))
+      if (saved.id !== selectedId) navigate(stockPath('maintenance', saved.id))
       setForm(null)
       setNotice(form.mode === 'entry' ? 'Entrée enregistrée.' : 'Fiche enregistrée.')
     } catch (err) {
@@ -80,7 +91,7 @@ export default function SpareParts() {
   }
 
   const term = search.trim().toLocaleLowerCase('fr')
-  const shown = parts?.filter(part => [
+  const shown = selectedId ? (selectedPart ? [selectedPart] : []) : parts?.filter(part => [
     part.name, part.reference, part.category,
     ...part.balances.map(balance => balance.source),
   ].join(' ').toLocaleLowerCase('fr').includes(term))
@@ -122,13 +133,14 @@ export default function SpareParts() {
         </form>
       </section>}
       {!parts && !error && <p role="status">Chargement des pièces…</p>}
-      {shown?.length === 0 && <p className="stock-empty">{parts.length ? 'Aucune pièce ne correspond à cette recherche.' : 'Aucune pièce dans le catalogue.'}</p>}
+      {parts && shown.length === 0 && <p className="stock-empty">{selectedId ? 'Pièce introuvable.' : parts.length ? 'Aucune pièce ne correspond à cette recherche.' : 'Aucune pièce dans le catalogue.'}</p>}
       {shown?.length > 0 && <div className="stock-table-wrap">
         <table className="stock-table">
           <thead><tr><th scope="col">Pièce</th><th scope="col">Catégorie</th><th scope="col">Stock par état et source</th>
             {canWrite && <th scope="col">Actions</th>}</tr></thead>
           <tbody>{shown.map(part => <tr key={part.id}>
-            <th scope="row">{part.name}{part.reference && <small>{part.reference}</small>}</th>
+            <th scope="row">{selectedId ? part.name : <Link to={stockPath('maintenance', part.id)}>{part.name}</Link>}
+              {part.reference && <small>{part.reference}</small>}</th>
             <td>{part.category}</td>
             <td><ul className="spare-stock-balances">{part.balances.map(balance =>
               <li key={balance.id}><strong>{balance.quantity}</strong> · {partConditions[balance.condition]} · {balance.source}</li>)}</ul></td>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { stockPath } from '../data/navigation'
 import { Layers3, Package, Plus, Ruler, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../auth/api'
@@ -26,16 +28,17 @@ async function api(path, method = 'GET', body) {
   return response.json()
 }
 
-export default function RawMaterials({ onSelectedItemChange }) {
+export default function RawMaterials({ selectedId, onSelectedItemChange }) {
   const { can } = useAuth()
+  const navigate = useNavigate()
   const canRead = can('stocks.outdoor')
   const canWrite = can('stocks.outdoor', 'write')
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
-  const [selectedId, setSelectedId] = useState(null)
-  const [form, setForm] = useState(null)
+  const [editor, setForm] = useState(null)
+  const form = editor?.item?.id === selectedId ? editor : null
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -47,6 +50,7 @@ export default function RawMaterials({ onSelectedItemChange }) {
     finally { setLoading(false) }
   }, [canRead])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Loading the route starts a server request.
   useEffect(() => { load() }, [load])
 
   const selectedItem = items.find(item => item.id === selectedId)
@@ -57,11 +61,20 @@ export default function RawMaterials({ onSelectedItemChange }) {
     return items.filter(item => `${item.name} ${item.reference} ${item.specification} ${item.location} ${item.category}`.toLocaleLowerCase('fr').includes(query))
   }, [items, search])
 
-  useEffect(() => { onSelectedItemChange?.(selectedItem?.name ?? null) }, [selectedItem?.id, selectedItem?.name, onSelectedItemChange])
+  useEffect(() => {
+    if (selectedItem) onSelectedItemChange({ id: selectedItem.id, name: selectedItem.name, area: 'outdoor' })
+  }, [selectedItem, onSelectedItemChange])
+
+  function selectItem(id) {
+    if (saving) return
+    navigate(stockPath('outdoor', id))
+    setForm(null)
+    setError('')
+  }
 
   function openCreate(category = '') {
     if (!canWrite) return
-    setSelectedId(null)
+    if (selectedId) navigate(stockPath('outdoor'))
     setForm({ mode: 'create', category })
     setError('')
   }
@@ -75,7 +88,7 @@ export default function RawMaterials({ onSelectedItemChange }) {
     setError('')
     try {
       const saved = await api(form.item ? `/materials/${form.item.id}` : '/materials', form.item ? 'PUT' : 'POST', fields)
-      setSelectedId(saved.id)
+      if (saved.id !== selectedId) navigate(stockPath('outdoor', saved.id))
       setForm(null)
       await load()
     } catch (err) { setError(err.message) }
@@ -102,7 +115,7 @@ export default function RawMaterials({ onSelectedItemChange }) {
             {loading ? <p className="raw-material-empty">Chargement du stock…</p> : categoryItems.length ? (
               <ul>{categoryItems.map(item => <li key={item.id}>
                 <button type="button" className={`raw-material-item ${selectedId === item.id ? 'selected' : ''}`}
-                  aria-pressed={selectedId === item.id} onClick={() => { setSelectedId(item.id); setForm(null); setError('') }}>
+                  aria-pressed={selectedId === item.id} onClick={() => selectItem(item.id)}>
                   <MaterialIcon item={item} />
                   <span className="raw-material-item-name">{item.name}</span>
                   <strong>{number(item.quantity)}</strong>
@@ -115,7 +128,8 @@ export default function RawMaterials({ onSelectedItemChange }) {
       </div>
 
       <aside className={`oil-side-panel raw-material-side-panel ${selectedItem || form ? 'is-open' : ''}`} aria-label="Détail des matières premières">
-        {selectedItem && !form && <section className="raw-material-detail"><div className="stock-section-title"><div><span className="section-kicker">ARTICLE SÉLECTIONNÉ</span><h2>{selectedItem.name}</h2></div><button className="icon-button" disabled={saving} aria-label="Fermer les détails de l’article" onClick={() => setSelectedId(null)}><X size={18} /></button></div>
+        {selectedId && !loading && !selectedItem && !error && <p role="status">Article introuvable.</p>}
+        {selectedItem && !form && <section className="raw-material-detail"><div className="stock-section-title"><div><span className="section-kicker">ARTICLE SÉLECTIONNÉ</span><h2>{selectedItem.name}</h2></div><button className="icon-button" disabled={saving} aria-label="Fermer les détails de l’article" onClick={() => selectItem()}><X size={18} /></button></div>
           <dl>
             <div><dt>Catégorie</dt><dd>{categories.find(category => category.id === selectedItem.category)?.name}</dd></div>
             <div><dt>Stock disponible</dt><dd>{number(selectedItem.quantity)}</dd></div>
@@ -126,7 +140,7 @@ export default function RawMaterials({ onSelectedItemChange }) {
           {canWrite ? <button className="outline-button" disabled={saving} onClick={() => { if (canWrite) setForm({ mode: 'edit', item: selectedItem }) }}>Modifier l’article</button> : <p className="stock-form-help">Lecture seule</p>}
         </section>}
 
-        {form && canWrite && <section className="raw-material-editor"><div className="stock-section-title"><h2>{form.item ? 'Modifier l’article' : 'Nouvel article'}</h2><button disabled={saving} className="icon-button" aria-label="Fermer le formulaire" onClick={() => { setForm(null); setSelectedId(null) }}><X size={18} /></button></div>
+        {form && canWrite && <section className="raw-material-editor"><div className="stock-section-title"><h2>{form.item ? 'Modifier l’article' : 'Nouvel article'}</h2><button disabled={saving} className="icon-button" aria-label="Fermer le formulaire" onClick={() => selectItem()}><X size={18} /></button></div>
           <form key={`${form.mode}-${form.item?.id ?? form.category}`} onSubmit={save}><fieldset disabled={saving}>
             <label>Catégorie<select className="form-control" name="category" required defaultValue={form.item?.category ?? form.category ?? ''}><option value="" disabled>Choisir une catégorie</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
             <label>Désignation<input className="form-control" name="name" defaultValue={form.item?.name ?? ''} maxLength={150} required placeholder="Ex. Tôle acier 10 mm" /></label>

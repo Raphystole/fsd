@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from .auth import require_permission
@@ -46,6 +47,27 @@ CONVEYOR_COMPONENTS = (
     ("reducer", "Réducteur", "drive"),
 )
 
+SK60_COMPONENTS = (
+    ("tourbillon-1", "Tourbillon 1", None),
+    ("tourbillon-2", "Tourbillon 2", None),
+    ("reducteur-1", "Réducteur 1", None),
+    ("reducteur-2", "Réducteur 2", None),
+    ("moteur", "Moteur", None),
+)
+
+ASPIRATION_BMD_COMPONENTS = (
+    ("aspiration", "Filtres", None),
+    ("turbine", "Turbine", None),
+    ("bonbonne", "Bonbonne", None),
+)
+
+DEFAULT_COMPONENTS = {
+    "fusion": FUSION_COMPONENTS,
+    "conveyor": CONVEYOR_COMPONENTS,
+    "sk60": SK60_COMPONENTS,
+    "aspiration-bmd": ASPIRATION_BMD_COMPONENTS,
+}
+
 
 class ComponentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
@@ -65,6 +87,18 @@ def _models():
     return Equipment, EquipmentComponent
 
 
+def _remove_bmd_chimney(db, component):
+    from .work_orders import WorkOrder
+
+    _, Component = _models()
+    # Keep any subcomponents and work orders attached to the BMD.
+    db.execute(update(Component).where(Component.parent_id == component.id).values(parent_id=None))
+    db.execute(update(WorkOrder).where(WorkOrder.component_id == component.id).values(
+        component_id=None, version=WorkOrder.version + 1,
+    ))
+    db.execute(delete(Component).where(Component.id == component.id))
+
+
 def ensure_equipment_components(db, equipment):
     """Insert missing known nodes without replacing saved condition information.
 
@@ -75,17 +109,18 @@ def ensure_equipment_components(db, equipment):
 
     _, Component = _models()
     layout = db.get(EquipmentLayout, equipment.id)
-    kind = layout.kind if layout is not None else {"FUSION": "fusion", "1SB105": "conveyor"}.get(equipment.code)
-    if kind == "fusion":
-        definitions = FUSION_COMPONENTS
-    elif kind == "conveyor":
-        definitions = CONVEYOR_COMPONENTS
-    else:
+    kind = layout.kind if layout is not None else {
+        "FUSION": "fusion", "1SB105": "conveyor", "SK60": "sk60", "ASPIRATION-BMD": "aspiration-bmd",
+    }.get(equipment.code)
+    definitions = DEFAULT_COMPONENTS.get(kind)
+    if definitions is None:
         return
     existing = {
         component.code: component
         for component in db.query(Component).filter(Component.equipment_id == equipment.id).all()
     }
+    if kind == "aspiration-bmd" and "cheminee" in existing:
+        _remove_bmd_chimney(db, existing.pop("cheminee"))
     # Creating the logical Four parent is the one-time trigger for arranging
     # the formerly flat Fusion defaults. Subsequent root moves are respected.
     missing_fours = {code for code in ("four-1", "four-2") if code not in existing}
@@ -111,6 +146,8 @@ def ensure_equipment_components(db, equipment):
             and parent is not None
         ):
             component.parent_id = parent.id
+        elif kind == "aspiration-bmd" and code == "aspiration" and component.name == "Aspiration":
+            component.name = name
     db.flush()
 
 

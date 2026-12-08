@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Droplets } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Droplets } from 'lucide-react'
 import OilVessel from './OilVessel'
 import { moveOil, oilPositions } from '../data/oilOrder'
 
@@ -8,13 +8,40 @@ const returnDuration = 200
 
 export default function OilShelf({ visible, selectedId, canReorder, disabled, reordering, onSelect, onReorder }) {
   const [preview, setPreview] = useState(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(false)
   const dragged = useRef(null)
+  const viewport = useRef(null)
   const shelf = useRef(null)
   const items = useRef(new Map())
   const returnTimer = useRef(null)
   const blockClickUntil = useRef(0)
   const hintId = useId()
+  const viewportId = useId()
   useEffect(() => () => window.clearTimeout(returnTimer.current), [])
+
+  useEffect(() => {
+    const scroller = viewport.current
+    function updateScrollControls() {
+      setCanScrollLeft(scroller.scrollLeft > 1)
+      setCanScrollRight(scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1)
+    }
+
+    const observer = new ResizeObserver(updateScrollControls)
+    observer.observe(scroller)
+    observer.observe(shelf.current)
+    scroller.addEventListener('scroll', updateScrollControls, { passive: true })
+    return () => {
+      observer.disconnect()
+      scroller.removeEventListener('scroll', updateScrollControls)
+    }
+  }, [])
+
+  function scrollShelf(direction) {
+    const scroller = viewport.current
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    scroller.scrollBy({ left: direction * scroller.clientWidth * 0.8, behavior: reducedMotion ? 'instant' : 'smooth' })
+  }
 
   function returnToStart(session) {
     setPreview({ ...session, order: session.original, phase: 'returning' })
@@ -93,11 +120,21 @@ export default function OilShelf({ visible, selectedId, canReorder, disabled, re
   const positions = preview ? oilPositions(preview.order, preview.widths, preview.gap, preview.start) : null
   return <div className="oil-shelf-container">
     <p id={hintId} className="stock-sr-only">Glissez un bidon à la position souhaitée. Les autres se décalent pour lui laisser la place. Au clavier, utilisez Alt et les flèches gauche ou droite.</p>
-    <div className="oil-shelf-scroll" role="region" aria-label="Bidons d’huile" tabIndex="0" onDragOver={previewAtPointer} onDrop={drop}><div ref={shelf} className={`oil-shelf${preview ? ' is-previewing' : ''}`} aria-busy={reordering}>
+    <div id={viewportId} ref={viewport} className="oil-shelf-scroll" role="region" aria-label="Bidons d’huile" tabIndex="0" onDragOver={previewAtPointer} onDrop={drop}><div ref={shelf} className={`oil-shelf${preview ? ' is-previewing' : ''}`} aria-busy={reordering}>
       {displayed.map(oil => <button type="button" ref={node => { if (node) items.current.set(oil.id, node); else items.current.delete(oil.id) }} style={preview ? { transform: `translate3d(${positions.get(oil.id) - preview.lefts.get(oil.id)}px, 0, 0)` } : undefined} className={`oil-shelf-item ${selectedId === oil.id ? 'selected' : ''} ${preview?.phase === 'dragging' && preview.id === oil.id ? 'oil-order-dragged' : ''}`} key={oil.id} disabled={disabled} draggable={canReorder && (!preview || preview.phase === 'dragging')} aria-pressed={selectedId === oil.id} aria-controls="oil-selected-detail" aria-describedby={canReorder ? hintId : undefined} aria-label={`${oil.name}, ${number(oil.quantity)} litres${oil.capacity ? ` sur ${number(oil.capacity)}` : ''}. Afficher les actions.`} onClick={event => { if (event.timeStamp >= blockClickUntil.current) onSelect(oil) }} onKeyDown={event => moveWithKeyboard(event, oil)} onDragStart={event => startDrag(event, oil)} onDragEnd={endDrag}>
         <span className="oil-vessel-stage">{oil.capacity ? <OilVessel quantity={oil.quantity} capacity={Number(oil.capacity)} minimum={Number(oil.minimum ?? 0)} name={oil.name}/> : <span className="oil-capacity-missing"><Droplets size={32}/><strong>{oil.name}</strong><span>Capacité à renseigner</span></span>}</span>
         <span className="oil-shelf-level"><strong>{number(oil.quantity)} <small>L</small></strong><span>{oil.capacity ? `${number(oil.capacity)} L · ${Math.round(Number(oil.quantity) / Number(oil.capacity) * 100)} %` : 'disponibles'}</span></span>
       </button>)}
     </div></div>
+    {(canScrollLeft || canScrollRight) && <div className="oil-shelf-navigation">
+      <button type="button" className="icon-button" disabled={!canScrollLeft}
+        aria-label="Faire défiler les bidons vers la gauche" aria-controls={viewportId} onClick={() => scrollShelf(-1)}>
+        <ChevronLeft size={16} aria-hidden="true"/>
+      </button>
+      <button type="button" className="icon-button" disabled={!canScrollRight}
+        aria-label="Faire défiler les bidons vers la droite" aria-controls={viewportId} onClick={() => scrollShelf(1)}>
+        <ChevronRight size={16} aria-hidden="true"/>
+      </button>
+    </div>}
   </div>
 }

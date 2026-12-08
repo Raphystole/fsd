@@ -1,5 +1,8 @@
 import { FusionAssembly } from './FusionSketch'
 import ConveyorSketch from './ConveyorSketch'
+import Sk60Sketch from './Sk60Sketch'
+import ShotblastSketch from './ShotblastSketch'
+import BmdAspirationSketch from './BmdAspirationSketch'
 
 const palette = {
   line: '#727d75',
@@ -17,8 +20,7 @@ const names = {
   fusion: 'Deux fours de fusion, leurs châssis et aspirations, un VIP et un transformateur 20 kV',
   disa: 'Ligne de moulage DISA',
   knockout: 'Décocheuse avec grille',
-  shotblast: 'Grenailleuse en cabine',
-  sk60: 'Équipement SK60',
+  sk60: 'SK60 Savelli, cuve, cheminée, arrivée de sable à droite et entraînements',
   holding: 'Four de maintien',
   mixer: 'Mélangeur à cuve circulaire',
   conveyor: 'Convoyeur à bande',
@@ -81,24 +83,6 @@ function Knockout() {
   </g>
 }
 
-function Shotblast() {
-  return <g>
-    <Box x={121} y={80} width={202} height={156} depth={34}/>
-    <rect x="145" y="106" width="152" height="117" fill={palette.dark}/>
-    <path d="M153 112h65v104h-65Z M225 112h64v104h-64Z" fill={palette.side}/>
-    <path d="M208 161v20 M235 161v20" fill="none" stroke={palette.dark} strokeWidth="3"/>
-    <rect x="158" y="122" width="46" height="25" fill={palette.glass}/>
-    <rect x="240" y="122" width="35" height="25" fill={palette.glass}/>
-    <Box x={82} y={145} width={31} height={64} depth={8}/>
-    <rect x="88" y="153" width="19" height="18" fill={palette.glass}/>
-    <circle cx="94" cy="184" r="3" fill={palette.sage}/>
-    <circle cx="104" cy="184" r="3" fill={palette.warm}/>
-    <path d="M273 80V54h80v48" fill="none" stroke={palette.darkSide} strokeWidth="11"/>
-    <Box x={346} y={105} width={31} height={106} depth={15}/>
-    <path d="M121 236h202 M346 211v23h31v-23" fill={palette.side}/>
-  </g>
-}
-
 function GenericMachine() {
   return <g>
     <Box x={114} y={106} width={219} height={116} depth={30}/>
@@ -142,12 +126,14 @@ function Mixer() {
 
 export default function EquipmentIllustration({ kind, equipmentCode, detailed = false, ...props }) {
   if (kind === 'conveyor' || equipmentCode === '1SB105') return <ConveyorSketch showCallouts={false} role="img" aria-label={names.conveyor} {...props}/>
+  if (kind === 'sk60') return <Sk60Sketch {...props}/>
+  if (kind === 'shotblast') return <ShotblastSketch {...props}/>
+  if (kind === 'aspiration-bmd') return <BmdAspirationSketch {...props}/>
   let drawing
   switch (kind) {
     case 'fusion': drawing = <FusionAssembly detailed={detailed}/>; break
     case 'disa': drawing = <Disa/>; break
     case 'knockout': drawing = <Knockout/>; break
-    case 'shotblast': drawing = <Shotblast/>; break
     case 'holding': drawing = <Holding/>; break
     case 'mixer': drawing = <Mixer/>; break
     default: drawing = <GenericMachine/>
@@ -163,7 +149,21 @@ export function EquipmentPlanSymbol({ kind, ...props }) {
     case 'fusion': footprint = <><circle cx="-23" cy="3" r="15"/><circle cx="23" cy="3" r="15"/><path d="M-37-21h28l-3 20h-22Z M9-21h28L34-1H12Z" fill={palette.darkSide}/></>; break
     case 'holding': footprint = <><circle r="22"/><circle r="15" fill={palette.darkSide}/><path d="M19-9l12 5v8l-12 5"/></>; break
     case 'mixer': footprint = <><circle r="22"/><path d="M-16 0h32 M0-16v32"/><circle r="4" fill={palette.darkSide}/></>; break
+    case 'sk60': footprint = <>
+      <path d="M-15-20h27a20 20 0 0 1 0 40h-27a20 20 0 0 1 0-40Z" />
+      <path d="M29-7l15-5v24L29 7Z" fill={palette.side} />
+      <rect x="-12" y="-13" width="25" height="20" fill={palette.side} />
+      <circle cx="2" cy="-5" r="5" fill={palette.darkSide} />
+    </>; break
     case 'conveyor': footprint = <><rect x="-37" y="-13" width="74" height="26" rx="4"/><path d="M-28-13v26 M28-13v26 M-18 0h36m-6-5 6 5-6 5" fill="none"/></>; break
+    case 'aspiration-bmd': footprint = <>
+      <path d="M-28-4v19H1" fill="none" strokeWidth="6"/>
+      <rect x="0" y="-21" width="32" height="42" rx="2"/>
+      <path d="M6-9h20M6 4h20" fill="none"/>
+      <circle cx="-28" cy="-10" r="9" fill={palette.side}/>
+      <circle cx="-16" cy="15" r="9" fill={palette.sage}/>
+      <circle cx="-16" cy="15" r="3" fill={palette.darkSide}/>
+    </>; break
     case 'disa': footprint = <><rect x="-36" y="-22" width="31" height="44"/><rect x="-5" y="-11" width="42" height="22"/><path d="M6-11v22 M17-11v22 M28-11v22"/></>; break
     case 'knockout': footprint = <><rect x="-34" y="-20" width="68" height="40"/>{[-24, -12, 0, 12, 24].map(x => <path key={x} d={`M${x}-16v32`}/>)}</>; break
     case 'shotblast': footprint = <><rect x="-28" y="-23" width="56" height="46"/><path d="M-19 23v-14h38v14 M-28-16h56" fill="none"/></>; break

@@ -187,12 +187,13 @@ button:focus-visible {
 }
 
 .content-shell {
+    --topbar-height: 76px;
     grid-column: 2;
     min-width: 0;
 }
 
 .topbar {
-    height: 76px;
+    height: var(--topbar-height);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -362,6 +363,13 @@ button:focus-visible {
     font-weight: 500;
     max-width: 900px;
 }
+
+.equipment-detail-heading { grid-column: 1; }
+.equipment-detail-heading .hero-copy { padding-bottom: 24px; }
+.equipment-detail-heading h1 { font-size: clamp(2rem, 3.8vw, 4rem); }
+.equipment-detail-heading .eyebrow { justify-content: flex-start; gap: 9px; }
+.equipment-detail-heading .eyebrow button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.equipment-detail-heading .eyebrow button:hover { color: var(--ink); text-decoration: underline; }
 
 .blue-block {
     color: var(--blue);
@@ -555,7 +563,7 @@ textarea.form-control {
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    border-bottom: 1px solid #111;
+    border-bottom: 1px solid var(--button-color, #111);
     padding: 7px 0;
     font-size: .8rem;
 }
@@ -676,22 +684,40 @@ textarea.form-control {
     color: #fff;
 }
 
+.primary-cta--compact,
 .outline-button {
     min-height: 40px;
-    border: 1px solid #111;
-    background: transparent;
     padding: 0 13px;
+    font-size: .75rem;
+}
+
+.outline-button {
+    border: 1px solid var(--button-color, #111);
+    background: transparent;
     display: flex;
     align-items: center;
     gap: 12px;
     cursor: pointer;
-    font-size: .75rem;
 }
 
 .outline-button:hover {
-    background: #111;
+    background: var(--button-color, #111);
     color: #fff;
 }
+
+.button--danger {
+    --button-color: #a3342a;
+    color: var(--button-color);
+}
+
+.route-breadcrumb a, a.nav-item, a.user-profile {
+    text-decoration: none;
+}
+
+.route-breadcrumb { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: .3em .65em; text-transform: uppercase; overflow-wrap: anywhere; }
+.route-breadcrumb-separator { margin-inline-end: .65em; }
+.route-breadcrumb a { color: inherit; }
+.route-breadcrumb a:hover { text-decoration: underline; }
 
 .schedule-toolbar {
     min-height: 60px;
@@ -1192,8 +1218,10 @@ textarea.form-control {
     .page-frame {
         --page-gutter: 16px;
     }
+    .content-shell {
+        --topbar-height: 64px;
+    }
     .topbar {
-        height: 64px;
         padding: 0 14px
     }
 
@@ -1234,6 +1262,9 @@ textarea.form-control {
     .hero-copy h1 {
         font-size: 3.45rem
     }
+
+    .equipment-detail-heading .hero-copy { padding: 20px var(--page-gutter, 16px); }
+    .equipment-detail-heading .eyebrow { padding: 20px var(--page-gutter, 16px) 0; flex-wrap: wrap; }
 
     .hero-copy p {
         font-size: .9rem
